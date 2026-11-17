@@ -3,9 +3,9 @@
 [![Android API 24+](https://img.shields.io/badge/Android-API%2024%2B%20(Nougat%20%E2%86%92%2015)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Python 3.10+ (Chaquopy)](https://img.shields.io/badge/Backend-Python%203.10%20%7C%20Chaquopy%2017.2.0-3776AB?logo=python&logoColor=white)](https://chaquo.com/chaquopy/)
-[![NumPy & SciPy](https://img.shields.io/badge/Math-NumPy%20%7C%20SciPy%20%7C%20Color--Matcher-013243?logo=scipy&logoColor=white)](https://scipy.org/)
-[![Tests: 142 Pytest + 120 Kotlin](https://img.shields.io/badge/Tests-142%20Pytest%20%2B%20120%20Kotlin-brightgreen.svg)](tests/)
+[![Engine: 100% Kotlin JVM](https://img.shields.io/badge/Engine-100%25%20Kotlin%20JVM%20Pur-7F52FF?logo=kotlin&logoColor=white)](engine/)
+[![APK Size: 4.4 MB](https://img.shields.io/badge/APK-4.4%20MB%20(No%20Chaquopy)-success.svg)](app/build/outputs/apk/release/)
+[![Golden Master: 44 tests bit-exact](https://img.shields.io/badge/Golden%20Master-44%20cas%20(Bit--Exact)-brightgreen.svg)](tests/golden/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Architecture: ARCHITECTURE.md](https://img.shields.io/badge/Doc-ARCHITECTURE.md-blue.svg)](ARCHITECTURE.md)
 

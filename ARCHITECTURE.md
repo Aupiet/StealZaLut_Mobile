@@ -8,16 +8,15 @@ Ce document présente l'architecture technique, mathématique et logicielle de *
 
 StealZaLUT repose sur un principe d'alignement strict entre la version Desktop de référence (Python / Qt / NumPy / SciPy) et la version Mobile (Jetpack Compose / Chaquopy Python 3.10) :
 
-| Composant | Référence Desktop (`src/stealzalut/`) | Implémentation Mobile (`StealZaLut_Mobile`) | Rôle & Invariants |
+| Composant | Référence Desktop (`src/stealzalut/`) | Implémentation Mobile (`:engine`) | Rôle & Invariants |
 | :--- | :--- | :--- | :--- |
-| **Color Transfer** | `core/color_transfer.py` | `app/src/main/python/stealzalut/core/color_transfer.py` | Algorithmes de transfert colorimétrique (Reinhard, MKL, HM-MKL-HM, Wasserstein). Découplage CIE LAB, soft-clipping tanh. |
-| **LUT Engine** | `core/lut_engine.py` | `app/src/main/python/stealzalut/core/lut_engine.py` | Génération du treillis d'identité $N \times N \times N$, interpolation trilinéaire vectorisée sans boucle Python, lissage spatial 3D séparable. |
-| **LUT Export** | `core/lut_export.py` | `app/src/main/python/stealzalut/core/lut_export.py` | Sérialisation conforme Adobe 3D LUT (`.cube` 1.0) ordonnée $B \to G \to R$. Clamping strict $[0.0, 1.0]$, validation NaN/Inf. |
-| **Pipeline 3 Étapes** | `core/pipeline.py` | `app/src/main/python/stealzalut/core/pipeline.py` | Moteur unifié OKLab non-destructif : Étape 1 (Filtre Pur), Étape 2 (Retravail & Masques), Étape 3 (Post-Grading & Baking). |
-| **Preset Manager** | `core/preset_manager.py` | `app/src/main/python/stealzalut/core/preset_manager.py` | Gestionnaire de presets d'édition `.szlpreset` / JSON. Sérialisation complète des paramètres Étapes 2 & 3 et référence LUT. |
-| **Auto Edit** | `core/auto_edit.py` | `app/src/main/python/stealzalut/core/auto_edit.py` | Rétro-ingénierie LightCraft (Rec. 2020 log2 deviation from 18% middle gray card). |
-| **Workers** | `workers/transfer_worker.py`<br>`workers/export_worker.py` | `workers/transfer_worker.py`<br>`workers/export_worker.py` | Caches LRU double niveau (`_RAW_LUT_CACHE`, `_SRC_PROXY_CACHE`), réactivité slider $< 5\text{ ms}$, baking WYSIWYG complet. |
-| **Bridge / JNI** | N/A (Appels Qt directs) | `stealzalut/bridge.py`<br>`PythonBridgeRepository.kt` | Façade Chaquopy JNI thread-safe sous `pythonDispatcher` (`limitedParallelism(1)`) pour protéger le GIL Python. |
+| **Color Transfer** | `core/color_transfer.py` | `engine/src/main/kotlin/com/stealzalut/engine/transfer/` | Algorithmes de transfert colorimétrique 100% Kotlin (Reinhard, MKL, MVGD, HM, OKLab). Jacobi $N \times N$, soft-clipping tanh. |
+| **LUT Engine** | `core/lut_engine.py` | `engine/src/main/kotlin/com/stealzalut/engine/lut/` | Génération treillis 33³, interpolation trilinéaire par bandes sans boxing, lissage 3D gaussien séparable. |
+| **LUT Export** | `core/lut_export.py` | `engine/src/main/kotlin/com/stealzalut/engine/lut/CubeExporter.kt` | Sérialisation conforme Adobe 3D LUT (`.cube` 1.0) ordonnée $B \to G \to R$. Clamping strict $[0.0, 1.0]$. |
+| **Pipeline 3 Étapes** | `core/pipeline.py` | `engine/src/main/kotlin/com/stealzalut/engine/pipeline/` | Moteur unifié non-destructif : Fritsch-Carlson, Lightroom Color & Spatial, Auto-Edit Rec. 2020. |
+| **RAW / DNG** | `core/raw_decoder.py` | `engine/src/main/kotlin/com/stealzalut/engine/raw/` | Décodeur TIFF/DNG pur Kotlin avec décompression Deflate, Malvar-He-Cutler et matrice couleur. |
+| **Preset Manager** | `core/preset_manager.py` | `engine/src/main/kotlin/com/stealzalut/engine/preset/` | Gestionnaire de presets et recettes `.szlpreset` / JSON autonome sans dépendance tierce. |
+| **Contrat Golden Master** | `reference/desktop/` | `tests/golden/` | 44 cas de test figés garantissant la parité absolue Desktop Python ↔ Mobile Kotlin. |
 | **UI Layer** | PySide6 / QML | Jetpack Compose (Material 3) | 120 FPS UI réactive, Flow MVI, DoubleView comparateur split-wipe, pinch-to-zoom tactile, Mode Éditeur Pur. |
 | **GPU Preview** | N/A (OpenGL Qt) | `ui/preview/GpuPreviewEngine.kt` | Moteur AGSL RuntimeShader instantané (< 1 ms) avec repli ColorMatrix, deltas différentiels relatifs et parité $\Delta E \le 0.5$. |
 | **Crop Physics** | N/A (QGraphicsItem) | `ui/screens/editor/EditorCropOverlay.kt` | Physique mathématique pure (`CropPhysics`), verrouillage de ratio d'aspect strict, poignées L-brackets et redressement 120 FPS. |

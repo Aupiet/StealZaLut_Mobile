@@ -431,5 +431,26 @@ Ce document consigne les décisions structurantes prises pour professionnaliser,
      - Confirmation stricte de la règle architecturale : interdiction formelle des FloatArray RGB plein format dans le moteur final. Les filtres spatiaux K3 et le pipeline Lightroom traiteront les pixels par bandes avec tampon glissant de $\pm \lceil 4\sigma \rceil$ lignes et conversion float à la volée par bande.
   3. **Conclusion :** Feu vert pour le portage massif K1 à K5 en Kotlin pur, sans recours à l'Option D (AGSL/Rust).
 
+## ADR-25 : Contrat Golden Master Desktop-Mobile & Coût de la Double Implémentation
+
+- **Statut :** [Acceptée]
+- **Date :** 17 novembre 2026
+- **Contexte :**
+  1. L'application Desktop (`reference/desktop/` / `stealzalut-main`) reste en Python (NumPy, SciPy, Pillow) tandis que l'application Mobile migre vers un moteur 100 % Kotlin JVM pur (`:engine`).
+  2. Risque de divergence algorithmique ou de dérive de parité colorimétrique entre les deux plateformes lors des évolutions futures.
+  3. Préparation de la branche `chore/remove-chaquopy` supprimant l'interpréteur Python embarqué, tout en conservant la compatibilité contractuelle.
+- **Décision :**
+  1. **Rôle de Contrat de `tests/golden/` :** Les 44 cas de test golden master (K1 à K5) sont figés dans le dépôt comme contrat d'interface inviolable. Tout changement sur le desktop doit revalider les goldens Pytest, et tout portage ou évolution mobile Kotlin doit revalider `K1GoldenMasterTest` à `K5GoldenMasterTest` sur JUnit 5.
+  2. **Tolérances Strictes :**
+     - Niveaux 8 bits (uint8) : $\le 1$ niveau (arrondi).
+     - Flottants et LUT 3D : $\le 10^{-4}$ (mesuré à $\le 1.78\times 10^{-7}$).
+     - RAW/DNG : $\Delta E \le 0.5$ (mesuré à $\Delta E \le 1.19\times 10^{-7}$).
+  3. **Coût de la Double Implémentation :**
+     - Tout nouvel algorithme (ex: nouveau filtre spatial ou méthode de transfert) doit être écrit en double (Python pour le Desktop, Kotlin JVM par bandes pour le Mobile).
+     - La suite de tests de parité unitaire partagée (`tests/golden/`) garantit qu'aucun bug de désynchronisation ne passe inaperçu.
+  4. **Isolation de `chore/remove-chaquopy` :**
+     - La branche `chore/remove-chaquopy` formalise l'état final post-Chaquopy (-65 Mo APK, suppression totale des `.so` non compatibles 16 KB, démarrage à froid < 150 ms).
+     - Conformément à la décision utilisateur, cette branche reste isolée et n'est jamais mergée dans `review` tant que le maintien du fallback Python reste requis.
+
 
 

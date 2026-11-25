@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
-import com.chaquo.python.Python
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.core.diagnostics.AppLog
@@ -498,8 +497,7 @@ private fun collectMaintenanceSnapshot(context: Context): MaintenanceSnapshot {
             folderSize(File(context.cacheDir, LruCacheManager.PREVIEWS_DIR_NAME))
         ),
         freeStorage = formatFileSize(context.filesDir.usableSpace),
-        pythonStatus = if (Python.isStarted()) context.getString(R.string.maintenance_python_ready)
-            else context.getString(R.string.maintenance_python_not_started),
+        pythonStatus = "Kotlin Engine 100% Native",
         files = (crashFiles + importedFiles + listOfNotNull(persistedLog))
             .sortedByDescending { it.file.lastModified() },
         logs = AppLog.current()?.recentEntries(40).orEmpty()

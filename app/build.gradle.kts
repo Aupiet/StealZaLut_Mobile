@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("com.chaquo.python")
 }
 
 android {
@@ -62,18 +61,6 @@ android {
     }
     buildFeatures {
         compose = true
-    }
-}
-
-chaquopy {
-    defaultConfig {
-        version = "3.10"
-        pip {
-            // Core scientific computing
-            install("numpy")
-            install("Pillow")
-            install("scipy")
-        }
     }
 }
 

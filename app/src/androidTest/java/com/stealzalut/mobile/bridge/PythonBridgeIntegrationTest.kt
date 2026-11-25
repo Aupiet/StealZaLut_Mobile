@@ -4,9 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
 import com.stealzalut.mobile.data.bridge.PythonBridgeRepository
+import com.stealzalut.mobile.data.engine.EngineManager
 import com.stealzalut.mobile.data.model.ColorTransferMethod
 import com.stealzalut.mobile.data.model.CubeExportResult
 import com.stealzalut.mobile.data.model.LutSize
@@ -28,9 +27,7 @@ class PythonBridgeIntegrationTest {
     @Before
     fun setUp() {
         appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(appContext))
-        }
+        EngineManager.init(appContext)
         repository = PythonBridgeRepository(appContext)
     }
 

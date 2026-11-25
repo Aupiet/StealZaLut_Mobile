@@ -1,12 +1,11 @@
 package com.stealzalut.mobile
 
 import android.app.Application
-import android.util.Log
 import com.stealzalut.mobile.core.diagnostics.AppLog
 import com.stealzalut.mobile.core.diagnostics.CrashReporter
 import com.stealzalut.mobile.core.diagnostics.LogLevel
-import com.stealzalut.mobile.data.bridge.PythonRuntime
 import com.stealzalut.mobile.data.cache.LruCacheManager
+import com.stealzalut.mobile.data.engine.EngineManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,9 +14,7 @@ import java.io.File
 
 /**
  * Application class for StealZaLUT.
- * Asynchronously initializes Chaquopy Python runtime on startup and warms up
- * heavy scientific computing modules (numpy, scipy, stealzalut.bridge)
- * to remove the initial 1.5s latency on first user interaction.
+ * Operates on the 100% pure Kotlin native engine (:engine).
  */
 class StealZaLutApplication : Application() {
 
@@ -27,16 +24,10 @@ class StealZaLutApplication : Application() {
         super.onCreate()
         AppLog.initialize(this)
         CrashReporter.install(this)
+        EngineManager.init(this)
 
-        // Asynchronous warm-up of Python and cache maintenance
+        // Cache maintenance
         applicationScope.launch {
-            try {
-                PythonRuntime.warmUp(this@StealZaLutApplication)
-                Log.i(TAG, "Chaquopy warm-up completed successfully.")
-            } catch (e: Exception) {
-                AppLog.log(LogLevel.WARN, TAG, "Chaquopy background warm-up failed.", e)
-            }
-
             // Clean up temporary preview cache on startup (LRU policy: > 24h or > 50MB)
             try {
                 val previewDir = File(cacheDir, "stealzalut_previews")

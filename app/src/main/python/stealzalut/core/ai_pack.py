@@ -1,4 +1,4 @@
-﻿"""Portable AI analysis pack for zone-aware colour transfers.
+"""Portable AI analysis pack for zone-aware colour transfers.
 
 The app captures the source/reference analysis, builds a compact summary, and
 exports the current zone mapping to a folder that a user can send to their AI

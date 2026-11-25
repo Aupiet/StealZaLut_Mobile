@@ -16,7 +16,7 @@ import java.io.File
 /**
  * Application class for StealZaLUT.
  * Asynchronously initializes Chaquopy Python runtime on startup and warms up
- * heavy scientific computing modules (numpy, scipy, color_matcher, stealzalut.bridge)
+ * heavy scientific computing modules (numpy, scipy, stealzalut.bridge)
  * to remove the initial 1.5s latency on first user interaction.
  */
 class StealZaLutApplication : Application() {

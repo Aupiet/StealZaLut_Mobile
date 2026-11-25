@@ -1,31 +1,68 @@
-*.iml
-.gradle
-/local.properties
-.idea/
-.DS_Store
-/build
-/app/build
-/engine/build
-build/
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-__pycache__/
-*.py[cod]
-
-# Logs & Metrics
-*.log
-*.hprof
-
-# Kotlin & Android artifacts
+# =================
+# Build & Gradle
+# =================
+.gradle/
+**/build/
+!src/**/build/
 .kotlin/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
 *.apk
 *.aab
+*.dex
+*.class
+output-metadata.json
 
-# Python environments & caches
+# =================
+# IDE & OS
+# =================
+.idea/
+*.iml
+*.iws
+*.ipr
+*.hprof
+*.log
+*.bak
+*.orig
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# =================
+# Secrets & Signing (CRITICAL)
+# =================
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.env
+.env.*
+secrets.properties
+api_keys.properties
+
+# =================
+# Python & Tooling
+# =================
+__pycache__/
+*.py[cod]
+*$py.class
 .venv/
+venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
 
+# =================
+# Local Workspace & Reference
+# =================
 /reference/
+/scratch/
+/audits/

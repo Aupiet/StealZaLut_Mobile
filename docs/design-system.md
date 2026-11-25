@@ -113,7 +113,7 @@ Trois familles typographiques libres (licences OFL) sont embarquées directement
 ### 3.1 Comment ajouter un nouveau Thème visuel (1 seul objet)
 Toute la déclaration d'un thème réside dans un unique objet `ThemeSpec`. Pour ajouter un thème (ex. `EmeraldVintage`) :
 
-1. Ouvrir [`Themes.kt`](file:///c:/Users/audri/AndroidStudioProjects/StealZaLut_Mobile/app/src/main/java/com/stealzalut/mobile/ui/theme/Themes.kt).
+1. Ouvrir [`Themes.kt`](../app/src/main/java/com/stealzalut/mobile/ui/theme/Themes.kt).
 2. Déclarer la constante d'ID et l'objet `ThemeSpec` :
 ```kotlin
 const val THEME_EMERALD_VINTAGE = "emerald_vintage"

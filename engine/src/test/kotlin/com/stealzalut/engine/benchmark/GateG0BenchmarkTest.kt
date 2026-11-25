@@ -4,6 +4,8 @@ import com.stealzalut.engine.lut.LutGenerator
 import com.stealzalut.engine.lut.TrilinearInterpolator
 import com.stealzalut.engine.spatial.SeparableGaussianBlur
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.system.measureNanoTime
 
@@ -95,6 +97,13 @@ class GateG0BenchmarkTest {
         val memAfter24Blur = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
         println("24 MP (6000x4000) Flou sigma=3: ${"%.2f".format(tBlur24mpMs)} ms (Seuil: <= 4000 ms)")
         println("24 MP Flou Memoire: Delta=${memAfter24Blur - memBefore24Blur} MB")
+
+        // Verify numerical integrity & Gate G0 performance budgets
+        assertArrayEquals(previewBytes, previewOut, "Identity LUT 33^3 must preserve preview pixels bit-exact")
+        assertTrue(previewBlurOut.all { it in 0.49f..0.51f }, "Gaussian blur of uniform 0.5f image must remain 0.5f")
+        assertTrue(tLutPreviewWarmMs <= 150.0, "Preview LUT warm latency too high: $tLutPreviewWarmMs ms")
+        assertTrue(tLut24mpMs <= 3000.0, "24 MP LUT latency regressed severely: $tLut24mpMs ms")
+        assertTrue(tBlur24mpMs <= 8000.0, "24 MP Gaussian blur latency regressed severely: $tBlur24mpMs ms")
 
         println("=== GATE G0 BENCHMARK END ===")
     }

@@ -1,4 +1,4 @@
-﻿"""Minimal recipe serialization for zone-aware AI handoff.
+"""Minimal recipe serialization for zone-aware AI handoff.
 
 This keeps the project's mobile-friendly architecture while exposing the
 same JSON contract used by the desktop reference: a portable recipe file,

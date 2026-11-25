@@ -92,7 +92,13 @@ class MainActivity : AppCompatActivity() {
     private fun canReadImageUri(uri: Uri): Boolean {
         return when (uri.scheme) {
             "content" -> contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-            "file" -> uri.path?.let { java.io.File(it).isFile } == true
+            "file" -> uri.path?.let { rawPath ->
+                val target = java.io.File(rawPath).canonicalFile
+                val privateRoot = java.io.File(applicationInfo.dataDir).canonicalFile
+                val isInsidePrivateData = target.path == privateRoot.path ||
+                    target.path.startsWith(privateRoot.path + java.io.File.separator)
+                !isInsidePrivateData && target.isFile && target.canRead()
+            } == true
             else -> false
         }
     }

@@ -16,12 +16,6 @@ data class ZonePaletteAnalysis(
     val labelsShape: List<Int>
 )
 
-data class ZoneMatchWeight(
-    val sourceZoneId: Int,
-    val referenceZoneId: Int,
-    val weight: Float
-)
-
 data class ZoneMatching(
     val matching: Map<String, Map<String, Float>>
 )

@@ -5,9 +5,10 @@
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Python 3.10+ (Chaquopy)](https://img.shields.io/badge/Backend-Python%203.10%20%7C%20Chaquopy%2017.2.0-3776AB?logo=python&logoColor=white)](https://chaquo.com/chaquopy/)
 [![NumPy & SciPy](https://img.shields.io/badge/Math-NumPy%20%7C%20SciPy%20%7C%20Color--Matcher-013243?logo=scipy&logoColor=white)](https://scipy.org/)
-[![Tests: 142 Pytest + 120 Kotlin](https://img.shields.io/badge/Tests-142%20Pytest%20%2B%20120%20Kotlin-brightgreen.svg)](tests/)
+[![Tests: 159 Pytest + 156 Kotlin](https://img.shields.io/badge/Tests-159%20Pytest%20%2B%20156%20Kotlin-brightgreen.svg)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Architecture: ARCHITECTURE.md](https://img.shields.io/badge/Doc-ARCHITECTURE.md-blue.svg)](ARCHITECTURE.md)
+[![Audit & Avancement](https://img.shields.io/badge/Audit-AUDIT__ET__AVANCEMENT.md-informational.svg)](docs/AUDIT_ET_AVANCEMENT.md)
 
 > **Application mobile Android 100% hors-ligne d'étalonnage cinématographique et d'édition photo studio, avec pipeline non-destructif en 3 étapes, Auto-Edit intelligent, gestionnaire de presets (`.szlpreset`) et export Adobe 3D LUT (`.cube`) de qualité professionnelle.**
 
@@ -241,8 +242,25 @@ PYTHONPATH=app/src/main/python pytest tests/ -q
 
 ---
 
-## 5. Licence
+## 5. Index de la Documentation
+
+| Document | Rôle |
+| :--- | :--- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture système complète, pipeline 3 étapes et parité Desktop ↔ Mobile |
+| [CODING_STANDARDS.md](CODING_STANDARDS.md) | Normes de développement Kotlin/Android & Python, règles WYSIWYG et tests |
+| [PROGRESS.md](PROGRESS.md) | Tableau de bord synthétique de l'avancement du portage moteur Kotlin |
+| [docs/AUDIT_ET_AVANCEMENT.md](docs/AUDIT_ET_AVANCEMENT.md) | Rapport d'avancement, audit sécurité/bugs/GitHub, code mort et roadmap |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Registre des décisions d'architecture (ADR-01 à ADR-24) |
+| [docs/ARCHITECTURE_AUDIT.md](docs/ARCHITECTURE_AUDIT.md) | Audit initial des options moteur (Python vs Rust vs Kotlin) et benchmarks |
+| [docs/CRASH_AUDIT.md](docs/CRASH_AUDIT.md) | Analyse des crashes mémoire/stabilité et plan de remédiation |
+| [docs/design-system.md](docs/design-system.md) | Design System Material 3, tokens, thèmes et guide de modularité |
+| [bench/README.md](bench/README.md) | Protocole de benchmarks comparatifs JVM / Python / Rust |
+| [scripts/README.md](scripts/README.md) | Scripts d'outillage (vérification garde-fous, génération Golden Master) |
+
+---
+
+## 6. Licence
 Projet sous licence [MIT](LICENSE).
 Inspiré par le projet original [StealZaLUT Desktop](https://github.com/whoismathieu/stealzalut.git) par Mathieu.
 
-*Dernière mise à jour : 15 novembre 2026*
+*Dernière mise à jour : 25 novembre 2026*

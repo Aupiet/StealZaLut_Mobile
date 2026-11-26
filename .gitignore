@@ -67,3 +67,16 @@ dist/
 /scratch/
 /audits/
 /temp/
+/tests/golden/
+/scripts/
+/bench/
+/engine/src/test/kotlin/com/stealzalut/engine/benchmark/
+
+# =================
+# Local Catalog Assets (keep empty folders in git)
+# =================
+app/src/main/assets/catalog/catalog.json
+app/src/main/assets/catalog/refs/*
+!app/src/main/assets/catalog/refs/.gitkeep
+app/src/main/assets/catalog/thumbs/*
+!app/src/main/assets/catalog/thumbs/.gitkeep

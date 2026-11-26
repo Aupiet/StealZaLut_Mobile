@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <cache-path name="cache_files" path="." />
-    <files-path name="internal_files" path="." />
+    <cache-path name="shared_luts" path="shared_luts/" />
+    <cache-path name="stealzalut_exports" path="stealzalut_exports/" />
+    <cache-path name="exports_temp" path="exports_temp/" />
+    <cache-path name="stealzalut_previews" path="stealzalut_previews/" />
+    <files-path name="exports" path="exports/" />
+    <files-path name="crash_logs" path="crash/" />
+    <files-path name="diagnostics" path="diagnostics/" />
+    <files-path name="szl_presets" path="szl_presets/" />
 </paths>

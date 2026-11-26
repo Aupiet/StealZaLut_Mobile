@@ -16,12 +16,15 @@ object LutRefiner {
     const val DEFAULT_SKIN_PROTECTION: Float = 0.0f
     const val DEFAULT_SMOOTH_SIGMA: Float = 0.0f
     const val DEFAULT_NEUTRAL_LOCK: Float = 0.0f
+    const val DEFAULT_PRESERVE_VIVID: Float = 0.0f
 
     const val SKIN_CB_CENTER: Float = 0.40f
     const val SKIN_CR_CENTER: Float = 0.60f
     const val SKIN_CB_SIGMA: Float = 0.08f
     const val SKIN_CR_SIGMA: Float = 0.08f
     const val NEUTRAL_LOCK_SIGMA: Float = 0.08f
+    const val VIVID_CHROMA_LO: Float = 0.04f
+    const val VIVID_CHROMA_HI: Float = 0.12f
 
     fun refineAndBlendLut(
         rawLut: FloatArray,
@@ -29,7 +32,8 @@ object LutRefiner {
         intensity: Float = DEFAULT_INTENSITY,
         skinProtection: Float = DEFAULT_SKIN_PROTECTION,
         smoothSigma: Float = DEFAULT_SMOOTH_SIGMA,
-        neutralLock: Float = DEFAULT_NEUTRAL_LOCK
+        neutralLock: Float = DEFAULT_NEUTRAL_LOCK,
+        preserveVivid: Float = DEFAULT_PRESERVE_VIVID
     ): FloatArray {
         val count = lutSize * lutSize * lutSize
         require(rawLut.size == count * 3) {
@@ -115,6 +119,28 @@ object LutRefiner {
                         idx += 3
                     }
                 }
+            }
+        }
+
+        // 3b. Vivid Colour Protection (upstream grading.py vivid_mask in Oklab chroma)
+        val clampedVivid = preserveVivid.coerceIn(0.0f, 1.0f)
+        if (clampedVivid > 0.0f) {
+            val oklab = FloatArray(3)
+            var idx = 0
+            for (p in 0 until count) {
+                com.stealzalut.engine.color.ColorSpace.srgbToOklab(
+                    identity[idx], identity[idx + 1], identity[idx + 2], oklab, 0
+                )
+                val chroma = sqrt(oklab[1] * oklab[1] + oklab[2] * oklab[2])
+                val wVivid = clampedVivid * com.stealzalut.engine.color.ColorSpace.smoothstep(
+                    VIVID_CHROMA_LO, VIVID_CHROMA_HI, chroma
+                )
+                val keepOrig = wVivid.coerceIn(0.0f, 1.0f)
+                val keepGraded = 1.0f - keepOrig
+                lut3d[idx] = keepGraded * lut3d[idx] + keepOrig * identity[idx]
+                lut3d[idx + 1] = keepGraded * lut3d[idx + 1] + keepOrig * identity[idx + 1]
+                lut3d[idx + 2] = keepGraded * lut3d[idx + 2] + keepOrig * identity[idx + 2]
+                idx += 3
             }
         }
 

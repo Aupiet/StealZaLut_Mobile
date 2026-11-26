@@ -47,7 +47,10 @@ data class SzlColors(
     val cropGrid: Color = Color(0x4DFFFFFF),
     val toolActiveDot: Color = Color(0xFFE5A93C),
     val exportTrack: Color = Color(0xFF21262D),
-    val exportProgress: Color = Color(0xFF10B981)
+    val exportProgress: Color = Color(0xFF10B981),
+    val slotAAccent: Color = Color(0xFF00E5FF),
+    val onSlotAAccent: Color = Color(0xFF00363D),
+    val slotAContainer: Color = Color(0xFF004D56)
 )
 
 val LocalSzlColors = staticCompositionLocalOf<SzlColors> {

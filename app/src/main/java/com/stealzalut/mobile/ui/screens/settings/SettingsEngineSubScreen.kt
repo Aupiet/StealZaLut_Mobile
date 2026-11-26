@@ -31,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.stealzalut.engine.color.RgbSpaces
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
@@ -180,7 +181,7 @@ fun SettingsEngineSubScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Résolution volumétrique de la table .cube (33³ recommandé standard industrie)",
+                    text = stringResource(R.string.settings_default_lut_size_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -202,6 +203,74 @@ fun SettingsEngineSubScreen(
                             label = {
                                 Text(
                                     text = stringResource(size.labelRes),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFont),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- Card 3: Target 3D LUT Color Space ---
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_CONTAINER_MEDIUM)
+            ),
+            border = BorderStroke(
+                AppDimens.BorderThin,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppDimens.SpacingLarge),
+                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_export_color_space_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.settings_export_color_space_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val colorSpaces = listOf(
+                    RgbSpaces.SRGB.key to R.string.color_space_srgb,
+                    RgbSpaces.DISPLAY_P3.key to R.string.color_space_display_p3,
+                    RgbSpaces.ADOBE_RGB.key to R.string.color_space_adobe_rgb,
+                    RgbSpaces.REC709.key to R.string.color_space_rec709
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
+                    verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+                ) {
+                    colorSpaces.forEach { (key, labelRes) ->
+                        val isSelected = settings.exportColorSpace == key
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onUpdateSettings(settings.copy(exportColorSpace = key))
+                            },
+                            shape = RoundedCornerShape(AppDimens.CornerRadiusMedium),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            label = {
+                                Text(
+                                    text = stringResource(labelRes),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = monoFont),
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )

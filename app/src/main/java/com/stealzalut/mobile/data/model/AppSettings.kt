@@ -25,5 +25,6 @@ data class AppSettings(
     val exportQuality: Int = 95,
     val selectedThemeId: String = AppThemes.DEFAULT_THEME_ID,
     val selectedIconSetId: String = "rounded",
-    val developerMode: Boolean = false
+    val developerMode: Boolean = false,
+    val exportColorSpace: String = "srgb"
 )

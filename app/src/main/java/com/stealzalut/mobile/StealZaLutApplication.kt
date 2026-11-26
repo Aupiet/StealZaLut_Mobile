@@ -1,6 +1,8 @@
 package com.stealzalut.mobile
 
 import android.app.Application
+import android.content.ComponentCallbacks2
+import com.stealzalut.mobile.core.di.AppContainer
 import com.stealzalut.mobile.core.diagnostics.AppLog
 import com.stealzalut.mobile.core.diagnostics.CrashReporter
 import com.stealzalut.mobile.core.diagnostics.LogLevel
@@ -20,11 +22,15 @@ class StealZaLutApplication : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    lateinit var container: AppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
         AppLog.initialize(this)
         CrashReporter.install(this)
         EngineManager.init(this)
+        container = AppContainer(this)
 
         // Cache maintenance
         applicationScope.launch {
@@ -32,9 +38,28 @@ class StealZaLutApplication : Application() {
             try {
                 val previewDir = File(cacheDir, "stealzalut_previews")
                 LruCacheManager(previewDir).cleanupOldOrExcessFiles()
+                container.recentSourcePhotosStore.listRecent()
             } catch (e: Exception) {
                 AppLog.log(LogLevel.WARN, TAG, "Initial cache cleanup failed.", e)
             }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::container.isInitialized) {
+            container.renderBitmapCache.onTrimMemory(level)
+            container.referenceCatalogSource.trimMemory(level)
+            container.recentSourcePhotosStore.trimMemory(level)
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::container.isInitialized) {
+            container.renderBitmapCache.onLowMemory()
+            container.referenceCatalogSource.clearMemoryCache()
+            container.recentSourcePhotosStore.clearMemoryCache()
         }
     }
 

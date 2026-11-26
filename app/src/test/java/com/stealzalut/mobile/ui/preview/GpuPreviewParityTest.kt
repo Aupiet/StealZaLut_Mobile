@@ -340,4 +340,22 @@ class GpuPreviewParityTest {
         assertEquals(0.5f, restoredMidtone[1], 0.02f)
         assertEquals(0.5f, restoredMidtone[2], 0.02f)
     }
+
+    @Test
+    fun `whites blacks grade luminance and hue parity alter expected tonal regions`() {
+        val hueOnlyDeltas = GpuPreviewDeltas(
+            gradeShadowSat = 25f,
+            commGradeShadowSat = 25f,
+            gradeShadowHue = 180f,
+            commGradeShadowHue = 30f
+        )
+        assertFalse(hueOnlyDeltas.isZero)
+
+        val whitesDeltas = GpuPreviewDeltas(whites = 40f, blacks = -40f, gradeMidtoneLum = 30f)
+        assertFalse(whitesDeltas.isZero)
+        val brightEval = GpuPreviewEngine.evaluatePixel(floatArrayOf(0.85f, 0.85f, 0.85f), GpuPreviewDeltas(whites = 50f))
+        val darkEval = GpuPreviewEngine.evaluatePixel(floatArrayOf(0.15f, 0.15f, 0.15f), GpuPreviewDeltas(blacks = -50f))
+        assertTrue(brightEval[0] > 0.85f)
+        assertTrue(darkEval[0] < 0.15f)
+    }
 }

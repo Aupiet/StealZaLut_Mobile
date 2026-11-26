@@ -8,12 +8,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
+import com.stealzalut.engine.ImageEngine
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AdaptiveThrottleLatest
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.core.diagnostics.launchSafely as launch
 import com.stealzalut.mobile.data.bridge.PythonBridgeRepository
+import com.stealzalut.mobile.data.engine.EngineManager
 import com.stealzalut.mobile.data.model.ColorTransferMethod
 import com.stealzalut.mobile.data.model.ColorimetryPreset
 import com.stealzalut.mobile.data.model.CubeExportResult
@@ -51,6 +53,7 @@ private data class PreviewDebounceRequest(
     val skinProtection: Float,
     val smoothSigma: Float,
     val neutralLock: Float,
+    val preserveVivid: Float = 0f,
     val zoneOverrides: Map<String, Int>? = null
 )
 
@@ -62,7 +65,8 @@ class GradingPipelineDelegate(
     private val stateFlow: MutableStateFlow<StealZaLutUiState>,
     private val scope: CoroutineScope,
     private val decodeSampledBitmap: (path: String, maxDim: Int) -> Bitmap?,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val imageEngine: ImageEngine = EngineManager.getEngine(context.applicationContext, bridgeRepository)
 ) {
     private val previewDebounceFlow = MutableStateFlow<PreviewDebounceRequest?>(null)
     private var activeGradingJob: Job? = null
@@ -87,6 +91,7 @@ class GradingPipelineDelegate(
         }
         scope.launch {
             bridgeRepository.clearCaches()
+            (imageEngine.export as? com.stealzalut.engine.kotlin.KotlinExportBridge)?.clearCaches()
         }
     }
 
@@ -278,6 +283,15 @@ class GradingPipelineDelegate(
         triggerDebouncedPreview()
     }
 
+    fun setPreserveVivid(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        if (stateFlow.value.preserveVivid == clamped) return
+        stateFlow.update {
+            it.copy(preserveVivid = clamped, isGradedImageSaved = false)
+        }
+        triggerDebouncedPreview()
+    }
+
     fun setLutSize(size: LutSize) {
         stateFlow.update { it.copy(lutSize = size) }
     }
@@ -295,6 +309,7 @@ class GradingPipelineDelegate(
             skinProtection = current.skinProtection,
             smoothSigma = current.smoothSigma,
             neutralLock = current.neutralLock,
+            preserveVivid = current.preserveVivid,
             zoneOverrides = current.zoneUserOverrides
         )
     }
@@ -310,7 +325,8 @@ class GradingPipelineDelegate(
             skinProtection = req.skinProtection,
             smoothSigma = req.smoothSigma,
             neutralLock = req.neutralLock,
-            zoneOverrides = req.zoneOverrides
+            zoneOverrides = req.zoneOverrides,
+            preserveVivid = req.preserveVivid
         )
 
         // Drop stale results if a newer request already completed
@@ -374,7 +390,8 @@ class GradingPipelineDelegate(
                 skinProtection = current.skinProtection,
                 smoothSigma = current.smoothSigma,
                 neutralLock = current.neutralLock,
-                zoneOverrides = current.zoneUserOverrides
+                zoneOverrides = current.zoneUserOverrides,
+                preserveVivid = current.preserveVivid
             )
 
             delay(AppConstants.COMPUTE_STAGE_DELAY_MS)
@@ -439,7 +456,8 @@ class GradingPipelineDelegate(
                 blacks = 0f,
                 vibrance = 0f,
                 saturation = 0f,
-                zoneOverrides = current.zoneUserOverrides
+                zoneOverrides = current.zoneUserOverrides,
+                preserveVivid = current.preserveVivid
             )
 
             when (result) {
@@ -533,7 +551,9 @@ class GradingPipelineDelegate(
                 blacks = 0f,
                 vibrance = 0f,
                 saturation = 0f,
-                zoneOverrides = current.zoneUserOverrides
+                zoneOverrides = current.zoneUserOverrides,
+                preserveVivid = current.preserveVivid,
+                colorSpaceKey = current.settings.exportColorSpace
             )
 
             when (result) {
@@ -586,7 +606,9 @@ class GradingPipelineDelegate(
                 skinProtection = current.skinProtection,
                 smoothSigma = current.smoothSigma,
                 neutralLock = current.neutralLock,
-                zoneOverrides = current.zoneUserOverrides
+                zoneOverrides = current.zoneUserOverrides,
+                preserveVivid = current.preserveVivid,
+                colorSpaceKey = current.settings.exportColorSpace
             )
 
             when (result) {

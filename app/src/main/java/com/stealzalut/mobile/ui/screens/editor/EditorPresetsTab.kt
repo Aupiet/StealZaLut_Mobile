@@ -52,7 +52,7 @@ fun EditorPresetsTab(
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
     ) {
         // LUT Import / Active Section
-        item {
+        item(key = "editor_base_lut_card") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
@@ -96,7 +96,7 @@ fun EditorPresetsTab(
         }
 
         // Saved Presets List
-        item {
+        item(key = "editor_presets_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,7 +122,7 @@ fun EditorPresetsTab(
         }
 
         if (savedPresets.isEmpty()) {
-            item {
+            item(key = "editor_presets_empty") {
                 Text(
                     text = stringResource(R.string.editor_no_presets),
                     style = MaterialTheme.typography.bodySmall,
@@ -131,7 +131,7 @@ fun EditorPresetsTab(
                 )
             }
         } else {
-            items(savedPresets, key = { it.id }) { preset ->
+            items(savedPresets, key = { "preset_${it.id}" }) { preset ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()

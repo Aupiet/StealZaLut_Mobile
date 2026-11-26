@@ -253,35 +253,55 @@ class EditorSessionDelegate(
         }
     }
 
+    private data class ProjectSavePayload(
+        val srcPath: String,
+        val currentProjectId: String?,
+        val snapshot: EditorParamsSnapshot,
+        val previewPath: String?
+    )
+
+    private fun captureProjectSavePayload(): ProjectSavePayload? {
+        val current = stateFlow.value
+        val srcPath = current.editorSourcePath ?: return null
+        return ProjectSavePayload(
+            srcPath = srcPath,
+            currentProjectId = current.currentProjectId,
+            snapshot = currentSnapshot(),
+            previewPath = current.editorPreviewPath
+        )
+    }
+
     fun saveCurrentProjectNow() {
+        val payload = captureProjectSavePayload() ?: return
         autoSaveJob?.cancel()
         scope.launch {
-            performSaveCurrentProject()
+            performSaveCurrentProject(payload)
         }
     }
 
-    private suspend fun performSaveCurrentProject() {
-        val srcPath = stateFlow.value.editorSourcePath ?: return
-        val srcFile = File(srcPath)
+    private suspend fun performSaveCurrentProject(captured: ProjectSavePayload? = null) {
+        val payload = captured ?: captureProjectSavePayload() ?: return
+        val srcFile = File(payload.srcPath)
         if (!srcFile.exists()) return
 
-        val curProjId = stateFlow.value.currentProjectId
-        val previewPath = stateFlow.value.editorPreviewPath
-        val previewFile = previewPath?.let { File(it) }?.takeIf { it.exists() }
+        val curProjId = payload.currentProjectId
+        val previewFile = payload.previewPath?.let { File(it) }?.takeIf { it.exists() }
 
         if (curProjId == null) {
             val newProj = projectRepository.createProject(
                 sourceFile = srcFile,
-                snapshot = currentSnapshot(),
+                snapshot = payload.snapshot,
                 previewFile = previewFile
             )
-            stateFlow.update { it.copy(currentProjectId = newProj.id) }
+            if (stateFlow.value.editorSourcePath == payload.srcPath) {
+                stateFlow.update { it.copy(currentProjectId = newProj.id) }
+            }
         } else {
             val existing = projectRepository.getProject(curProjId)
             if (existing != null) {
                 val updated = existing.copy(
                     updatedAt = System.currentTimeMillis(),
-                    snapshot = currentSnapshot(),
+                    snapshot = payload.snapshot,
                     previewImagePath = previewFile?.absolutePath ?: existing.previewImagePath
                 )
                 projectRepository.saveProject(updated)
@@ -934,7 +954,8 @@ class EditorSessionDelegate(
                 vibrance = stateFlow.value.step3Vibrance,
                 saturation = stateFlow.value.step3Saturation,
                 customLutPath = stateFlow.value.editorCustomLutPath,
-                lightroomParams = stateFlow.value.editorLightroomParams
+                lightroomParams = stateFlow.value.editorLightroomParams,
+                colorSpaceKey = stateFlow.value.settings.exportColorSpace
             )
 
             when (res) {
@@ -1075,7 +1096,8 @@ class EditorSessionDelegate(
     }
 
     fun closeEditorPhoto() {
-        saveCurrentProjectNow()
+        val payload = captureProjectSavePayload()
+        autoSaveJob?.cancel()
         undoStack.clear()
         redoStack.clear()
         gestureStartSnapshot = null
@@ -1097,6 +1119,12 @@ class EditorSessionDelegate(
                 editorCropRegion = CropRegion()
             )
         }
-        loadProjects()
+        if (payload != null) {
+            scope.launch {
+                performSaveCurrentProject(payload)
+            }
+        } else {
+            loadProjects()
+        }
     }
 }

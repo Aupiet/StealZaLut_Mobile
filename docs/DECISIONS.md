@@ -452,5 +452,20 @@ Ce document consigne les décisions structurantes prises pour professionnaliser,
      - La branche `chore/remove-chaquopy` formalise l'état final post-Chaquopy (-65 Mo APK, suppression totale des `.so` non compatibles 16 KB, démarrage à froid < 150 ms).
      - Conformément à la décision utilisateur, cette branche reste isolée et n'est jamais mergée dans `review` tant que le maintien du fallback Python reste requis.
 
+---
+
+## ADR-26 : Bascule Production 100 % Kotlin, Parité Upstream, SDK 36 & Baseline Profiles
+
+- **Statut :** [Acceptée]
+- **Date :** 25 novembre 2026
+- **Contexte :**
+  1. Suite au succès du Gate G0 et de la parité K1–K5 (`ADR-24`, `ADR-25`), la suppression définitive de Chaquopy (`chore/remove-chaquopy`) est fusionnée sur `main` (supplantant la note d'isolation temporaire d'`ADR-25 §4`).
+  2. Besoin d'aligner `:engine` avec les évolutions upstream (`whoismathieu/stealzalut`: `LookTransfer`, `RgbSpaces`, `preserveVivid`, `OKLAB`), de durcir les cibles Android (`compileSdk = 36`, `targetSdk = 36`, cloisonnement `FileProvider`/Backup, protection XXE sur `.xmp`), d'activer les Baseline Profiles (`androidx.profileinstaller`), et de corriger les bugs critiques GPU, concurrence, recadrage, spline et fermeture de session.
+- **Décision :**
+  1. **Moteur Natif Unique (`EngineManager` + `AndroidImageIoAdapter`) :** `StealZaLutApplication`, `StealZaLutViewModel`, `PythonBridgeRepository` et `GradingPipelineDelegate` exécutent exclusivement `KotlinImageEngine` avec décodage EXIF/sRGB, `ExportMemoryGuard` et extraction par bandes.
+  2. **Parité Upstream & i18n :** Port natif de `LookTransfer`, `RgbSpaces` (`sRGB`, `Display P3`, `Adobe RGB`, `Rec.709`) et `LutRefiner.preserveVivid`, exposés dans `StudioStep3Parameters`, `SettingsEngineSubScreen` et `FeatureGuideRegistry` (17 outils) sur `values/`, `values-fr/`, `values-es/`.
+  3. **Sécurité & SDK 36 :** Restrictions explicites dans `file_paths.xml`, `backup_rules.xml`, `data_extraction_rules.xml`, `enableOnBackInvokedCallback="true"`, suppression des contournements Chaquopy du manifeste/NDK, et durcissement XXE de `LightroomDeserializer.fromXmp` (+ `SECURITY.md`, `CONTRIBUTING.md`).
+  4. **Performances & Fiabilité :** Ajout de `app/src/main/baseline-prof.txt`, réutilisation in-place du buffer 1D LUT dans `GpuPreviewEngine` (+ parité `whites`/`blacks`/`gradeLum`), ordonnancement strict et réveil immédiat `flush()` dans `AdaptiveThrottleLatest`, capture synchrone dans `EditorSessionDelegate.closeEditorPhoto()`, garde de bornes dans `EditorCropOverlay`, et pré-calcul trié/dédupliqué dans `MonotoneCubicSpline`.
+
 
 

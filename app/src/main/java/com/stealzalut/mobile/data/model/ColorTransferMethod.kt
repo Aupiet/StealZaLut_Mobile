@@ -47,6 +47,18 @@ enum class ColorTransferMethod(
         displayNameRes = R.string.method_ambiance_name,
         technicalSubtitleRes = R.string.method_ambiance_sub,
         descriptionRes = R.string.method_ambiance_desc
+    ),
+    LOOK(
+        key = "look",
+        displayNameRes = R.string.method_look_name,
+        technicalSubtitleRes = R.string.method_look_sub,
+        descriptionRes = R.string.method_look_desc
+    ),
+    OKLAB(
+        key = "oklab",
+        displayNameRes = R.string.method_oklab_name,
+        technicalSubtitleRes = R.string.method_oklab_sub,
+        descriptionRes = R.string.method_oklab_desc
     );
 
     companion object {

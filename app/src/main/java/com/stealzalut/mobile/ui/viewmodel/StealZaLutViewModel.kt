@@ -22,11 +22,16 @@ import com.stealzalut.mobile.data.model.LightroomSerializer
 import androidx.lifecycle.viewModelScope
 import java.util.Locale
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.StealZaLutApplication
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.core.diagnostics.AppLog
 import com.stealzalut.mobile.core.diagnostics.LogLevel
+import com.stealzalut.engine.lut.CubeParser
 import com.stealzalut.mobile.data.bridge.PythonBridgeRepository
+import com.stealzalut.mobile.data.cache.RecentSourcePhoto
+import com.stealzalut.mobile.data.cache.RecentSourcePhotosStore
+import com.stealzalut.mobile.data.engine.EngineManager
 import com.stealzalut.mobile.data.model.AnalysisPackExport
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.data.model.ColorTransferMethod
@@ -76,6 +81,10 @@ class StealZaLutViewModel(
     }
 
     private val bridgeRepository = PythonBridgeRepository(application.applicationContext)
+    private val imageEngine = run {
+        EngineManager.init(application.applicationContext)
+        EngineManager.getEngine(application.applicationContext, bridgeRepository)
+    }
     private val presetRepository = PresetRepository(application.applicationContext)
     private val savedImageRepository = SavedImageRepository(application.applicationContext)
     private val settingsRepository = SettingsRepository(application.applicationContext)
@@ -93,7 +102,8 @@ class StealZaLutViewModel(
         savedImageRepository = savedImageRepository,
         stateFlow = _uiState,
         scope = viewModelScope,
-        decodeSampledBitmap = ::decodeSampledBitmap
+        decodeSampledBitmap = ::decodeSampledBitmap,
+        imageEngine = imageEngine
     )
 
     private val editorSessionDelegate = EditorSessionDelegate(
@@ -178,7 +188,6 @@ class StealZaLutViewModel(
         studioFlowDelegate.navigateTo(destination)
         when (destination) {
             AppDestination.EDITOR -> loadEditingPresets()
-            AppDestination.PALETTES -> loadSavedPresets()
             AppDestination.PROFILE -> {
                 loadSavedPresets()
                 loadSavedImages()
@@ -220,6 +229,7 @@ class StealZaLutViewModel(
     fun setSkinProtection(value: Float) = gradingPipelineDelegate.setSkinProtection(value)
     fun setSmoothSigma(value: Float) = gradingPipelineDelegate.setSmoothSigma(value)
     fun setNeutralLock(value: Float) = gradingPipelineDelegate.setNeutralLock(value)
+    fun setPreserveVivid(value: Float) = gradingPipelineDelegate.setPreserveVivid(value)
     fun setLutSize(size: LutSize) = gradingPipelineDelegate.setLutSize(size)
     fun runGradingFunnel() = gradingPipelineDelegate.runGradingFunnel()
     fun applyEditorAutoEdit() = editorSessionDelegate.applyAutoEdit()
@@ -295,16 +305,14 @@ class StealZaLutViewModel(
             return
         }
         val chooser = Intent.createChooser(intent, context.getString(R.string.share_cube_title)).apply {
+            clipData = intent.clipData
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
-            if (context.packageManager.queryIntentActivities(chooser, 0).isNotEmpty() ||
-                intent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(chooser)
-            } else {
-                _uiState.update { it.copy(errorMessage = UiText.Resource(R.string.err_no_sharing_app)) }
-            }
+            context.startActivity(chooser)
+        } catch (_: android.content.ActivityNotFoundException) {
+            _uiState.update { it.copy(errorMessage = UiText.Resource(R.string.err_no_sharing_app)) }
         } catch (e: Exception) {
             _uiState.update { it.copy(errorMessage = UiText.Resource(R.string.err_share_failed, listOf(e.localizedMessage ?: ""))) }
         }
@@ -435,7 +443,8 @@ class StealZaLutViewModel(
         val recipeJson = JSONObject(recipeMap).toString()
         val result = bridgeRepository.parseRecipeBridge(recipeJson)
         result.onSuccess { payload ->
-            val outputFile = File(getApplication<Application>().cacheDir, "zone_recipe_${System.currentTimeMillis()}.szl")
+            val sharedLutsDir = File(getApplication<Application>().cacheDir, "shared_luts").apply { mkdirs() }
+            val outputFile = File(sharedLutsDir, "zone_recipe_${System.currentTimeMillis()}.szl")
             outputFile.writeText(payload.json)
             _uiState.update {
                 it.copy(
@@ -592,6 +601,122 @@ class StealZaLutViewModel(
         _uiState.update { it.copy(currentLanguageTag = languageTag) }
     }
 
+    private val recentSourcePhotosStore: RecentSourcePhotosStore by lazy {
+        (getApplication<Application>() as? StealZaLutApplication)?.container?.recentSourcePhotosStore
+            ?: RecentSourcePhotosStore(getApplication<Application>().applicationContext)
+    }
+
+    fun listRecentSourcePhotos(): List<RecentSourcePhoto> = recentSourcePhotosStore.listRecent()
+
+    fun loadRecentThumbnail(photo: RecentSourcePhoto): Bitmap? = recentSourcePhotosStore.loadThumbnail(photo)
+
+    fun openRecentPhotoInStudio(photo: RecentSourcePhoto) {
+        recentSourcePhotosStore.touchExisting(photo.id)
+        val uri = photo.cachedSourcePath
+            ?.let(::File)
+            ?.takeIf { it.isFile }
+            ?.let(Uri::fromFile)
+            ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
+            ?: return
+        setSourceImage(uri)
+        navigateTo(AppDestination.STUDIO)
+    }
+
+    fun removeRecentPhoto(id: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { recentSourcePhotosStore.removeById(id) }
+            refreshCacheSize()
+        }
+    }
+
+    fun clearRecentPhotos() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { recentSourcePhotosStore.clearAll() }
+            refreshCacheSize()
+            _uiState.update { it.copy(userMessage = UiText.Resource(R.string.msg_recents_cleared)) }
+        }
+    }
+
+    fun openSavedImageInEditor(image: SavedGradedImage) {
+        val f = File(image.filePath)
+        if (!f.isFile) return
+        setEditorSourceImage(Uri.fromFile(f))
+        navigateTo(AppDestination.EDITOR)
+    }
+
+    fun shareCubeForSavedImage(context: Context, image: SavedGradedImage) {
+        val matchingPreset = uiState.value.savedPresets.firstOrNull {
+            !image.themeName.isNullOrBlank() && it.name.equals(image.themeName, ignoreCase = true)
+        }
+        val directCube = matchingPreset?.cubeFilePath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
+        if (directCube != null) {
+            shareCube(context, directCube.absolutePath)
+            return
+        }
+        if (matchingPreset != null) {
+            exportAndShareCubeFromPreset(context, matchingPreset)
+            return
+        }
+        val refPath = image.referenceImagePath?.let(::File)?.takeIf { it.isFile }?.absolutePath
+        if (refPath != null) {
+            val transientPreset = ColorimetryPreset(
+                name = image.themeName ?: "LUT",
+                method = ColorTransferMethod.fromKey(image.method ?: "hm-mkl-hm"),
+                intensity = image.intensity,
+                referenceImagePath = refPath,
+                paletteHexes = image.paletteHexes
+            )
+            exportAndShareCubeFromPreset(context, transientPreset)
+            return
+        }
+        _uiState.update { it.copy(errorMessage = UiText.Resource(R.string.err_preset_no_ref)) }
+    }
+
+    fun importCubeAsPresetFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val rawText = app.contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: return@runCatching null
+                    val parsed = CubeParser.parse(rawText.byteInputStream(Charsets.UTF_8))
+                    if (parsed.size < 2 || parsed.data.isEmpty()) return@runCatching null
+                    val lutDir = File(app.filesDir, "imported_luts").apply { mkdirs() }
+                    val id = java.util.UUID.randomUUID().toString()
+                    val destFile = File(lutDir, "lut_$id.cube")
+                    destFile.writeText(rawText, Charsets.UTF_8)
+                    val titleLine = rawText.lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { it.startsWith("TITLE", ignoreCase = true) }
+                        ?.removePrefix("TITLE")
+                        ?.removePrefix("title")
+                        ?.trim()
+                        ?.trim('"')
+                        ?.takeIf { it.isNotBlank() }
+                    val title = titleLine
+                        ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                        ?: "LUT .cube"
+                    val mappedSize = LutSize.fromSize(parsed.size)
+                    ColorimetryPreset(
+                        id = id,
+                        name = title.take(28),
+                        method = ColorTransferMethod.HM_MKL_HM,
+                        lutSize = mappedSize,
+                        cubeFilePath = destFile.absolutePath
+                    )
+                }.getOrNull()
+            }
+            if (imported != null) {
+                presetRepository.savePreset(imported)
+                loadSavedPresets()
+                _uiState.update { it.copy(userMessage = UiText.Resource(R.string.msg_cube_imported)) }
+            } else {
+                _uiState.update { it.copy(errorMessage = UiText.Resource(R.string.err_cube_import_failed)) }
+            }
+        }
+    }
+
     fun clearCache() {
         viewModelScope.launch {
             bridgeRepository.lruCacheManager.clearAll()
@@ -616,8 +741,13 @@ class StealZaLutViewModel(
 
     fun refreshCacheSize() {
         viewModelScope.launch {
-            val sizeMb = bridgeRepository.lruCacheManager.getCacheSizeMb()
-            _uiState.update { it.copy(cacheSizeMb = sizeMb) }
+            val sizeMb = withContext(Dispatchers.IO) {
+                bridgeRepository.lruCacheManager.getCacheSizeMb()
+            }
+            val recentMb = withContext(Dispatchers.IO) {
+                recentSourcePhotosStore.totalSizeBytes().toDouble() / (1024.0 * 1024.0)
+            }
+            _uiState.update { it.copy(cacheSizeMb = sizeMb, recentCacheSizeMb = recentMb) }
         }
     }
 

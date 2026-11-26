@@ -2,6 +2,12 @@ package com.stealzalut.mobile.data.model
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.w3c.dom.Document
+import org.w3c.dom.Element
+import org.xml.sax.InputSource
+import java.io.StringReader
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Deserialization helper for LightroomDevelopModel.
@@ -237,5 +243,203 @@ object LightroomDeserializer {
         } catch (_: Exception) {
             CropRegion()
         }
+    }
+
+    private fun parseSecureXml(xmp: String): Document? {
+        val trimmed = xmp.trim()
+        if (trimmed.isEmpty()) return null
+        return try {
+            val factory = DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                isXIncludeAware = false
+                isExpandEntityReferences = false
+                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                setFeature("http://xml.org/sax/features/external-general-entities", false)
+                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            }
+            factory.newDocumentBuilder().parse(InputSource(StringReader(trimmed)))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun extractCrsAttributes(doc: Document): Map<String, String> {
+        val attrs = HashMap<String, String>()
+        val descriptions = doc.getElementsByTagNameNS("*", "Description")
+        val nodes = if (descriptions.length > 0) descriptions else doc.getElementsByTagName("rdf:Description")
+        for (i in 0 until nodes.length) {
+            val el = nodes.item(i) as? Element ?: continue
+            val map = el.attributes
+            for (j in 0 until map.length) {
+                val attr = map.item(j)
+                val key = attr.localName ?: attr.nodeName.substringAfter(':')
+                attrs[key] = attr.nodeValue
+            }
+            val children = el.childNodes
+            for (c in 0 until children.length) {
+                val child = children.item(c) as? Element ?: continue
+                val key = child.localName ?: child.tagName.substringAfter(':')
+                val seqItems = child.getElementsByTagNameNS("*", "li")
+                val liNodes = if (seqItems.length > 0) seqItems else child.getElementsByTagName("rdf:li")
+                if (liNodes.length == 0 && child.textContent != null) {
+                    attrs[key] = child.textContent.trim()
+                }
+            }
+        }
+        return attrs
+    }
+
+    private fun extractXmpCurve(doc: Document, localTag: String): List<Pair<Float, Float>>? {
+        val nodes = doc.getElementsByTagNameNS("*", localTag)
+        val el = (if (nodes.length > 0) nodes.item(0) else doc.getElementsByTagName("crs:$localTag").item(0)) as? Element
+            ?: return null
+        val seqItems = el.getElementsByTagNameNS("*", "li")
+        val liNodes = if (seqItems.length > 0) seqItems else el.getElementsByTagName("rdf:li")
+        val pts = ArrayList<Pair<Float, Float>>(liNodes.length)
+        for (i in 0 until liNodes.length) {
+            val text = liNodes.item(i).textContent?.trim() ?: continue
+            val parts = text.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.size >= 2) {
+                val x = parts[0].toFloatOrNull() ?: continue
+                val y = parts[1].toFloatOrNull() ?: continue
+                val xn = if (x > 1.0f || y > 1.0f) x / 255f else x
+                val yn = if (x > 1.0f || y > 1.0f) y / 255f else y
+                pts.add(xn.coerceIn(0f, 1f) to yn.coerceIn(0f, 1f))
+            }
+        }
+        return if (pts.size >= 2) pts else null
+    }
+
+    /**
+     * Parses an Adobe Lightroom `.xmp` sidecar string safely (XXE disabled).
+     */
+    fun fromXmp(xmp: String): LightroomDevelopModel {
+        val doc = parseSecureXml(xmp) ?: return LightroomDevelopModel()
+        val attrs = extractCrsAttributes(doc)
+        fun f(vararg keys: String, default: Float = 0f): Float {
+            for (k in keys) {
+                val v = attrs[k]?.toFloatOrNull()
+                if (v != null && v.isFinite()) return v
+            }
+            return default
+        }
+
+        val defaultCurve = listOf(0f to 0f, 1f to 1f)
+        val rgbPts = extractXmpCurve(doc, "ToneCurvePV2012") ?: defaultCurve
+        val rPts = extractXmpCurve(doc, "ToneCurvePV2012Red") ?: defaultCurve
+        val gPts = extractXmpCurve(doc, "ToneCurvePV2012Green") ?: defaultCurve
+        val bPts = extractXmpCurve(doc, "ToneCurvePV2012Blue") ?: defaultCurve
+
+        return LightroomDevelopModel(
+            basic = BasicAdjustmentsModel(
+                temp = f("Temperature", default = 0f),
+                tint = f("Tint", default = 0f),
+                exposure = f("Exposure2012", "Exposure", default = 0f),
+                contrast = f("Contrast2012", "Contrast", default = 0f),
+                highlights = f("Highlights2012", default = 0f),
+                shadows = f("Shadows2012", default = 0f),
+                whites = f("Whites2012", default = 0f),
+                blacks = f("Blacks2012", default = 0f),
+                texture = f("Texture", default = 0f),
+                clarity = f("Clarity2012", "Clarity", default = 0f),
+                dehaze = f("Dehaze", default = 0f),
+                vibrance = f("Vibrance", default = 0f),
+                saturation = f("Saturation", default = 0f)
+            ),
+            toneCurve = ToneCurveModel(
+                highlights = f("ParametricHighlights", default = 0f),
+                lights = f("ParametricLights", default = 0f),
+                darks = f("ParametricDarks", default = 0f),
+                shadows = f("ParametricShadows", default = 0f),
+                rgbPoints = rgbPts,
+                redPoints = rPts,
+                greenPoints = gPts,
+                bluePoints = bPts
+            ),
+            colorMixer = ColorMixerModel(
+                hueRed = f("HueAdjustmentRed"),
+                hueOrange = f("HueAdjustmentOrange"),
+                hueYellow = f("HueAdjustmentYellow"),
+                hueGreen = f("HueAdjustmentGreen"),
+                hueAqua = f("HueAdjustmentAqua"),
+                hueBlue = f("HueAdjustmentBlue"),
+                huePurple = f("HueAdjustmentPurple"),
+                hueMagenta = f("HueAdjustmentMagenta"),
+                satRed = f("SaturationAdjustmentRed"),
+                satOrange = f("SaturationAdjustmentOrange"),
+                satYellow = f("SaturationAdjustmentYellow"),
+                satGreen = f("SaturationAdjustmentGreen"),
+                satAqua = f("SaturationAdjustmentAqua"),
+                satBlue = f("SaturationAdjustmentBlue"),
+                satPurple = f("SaturationAdjustmentPurple"),
+                satMagenta = f("SaturationAdjustmentMagenta"),
+                lumRed = f("LuminanceAdjustmentRed"),
+                lumOrange = f("LuminanceAdjustmentOrange"),
+                lumYellow = f("LuminanceAdjustmentYellow"),
+                lumGreen = f("LuminanceAdjustmentGreen"),
+                lumAqua = f("LuminanceAdjustmentAqua"),
+                lumBlue = f("LuminanceAdjustmentBlue"),
+                lumPurple = f("LuminanceAdjustmentPurple"),
+                lumMagenta = f("LuminanceAdjustmentMagenta")
+            ),
+            colorGrading = ColorGradingModel(
+                shadowHue = f("SplitToningShadowHue"),
+                shadowSat = f("SplitToningShadowSaturation"),
+                shadowLum = f("ColorGradeShadowLum"),
+                midtoneHue = f("ColorGradeMidtoneHue"),
+                midtoneSat = f("ColorGradeMidtoneSat"),
+                midtoneLum = f("ColorGradeMidtoneLum"),
+                highlightHue = f("SplitToningHighlightHue"),
+                highlightSat = f("SplitToningHighlightSaturation"),
+                highlightLum = f("ColorGradeHighlightLum"),
+                globalHue = f("ColorGradeGlobalHue"),
+                globalSat = f("ColorGradeGlobalSat"),
+                globalLum = f("ColorGradeGlobalLum"),
+                blending = f("ColorGradeBlending", default = 50f),
+                balance = f("SplitToningBalance", default = 0f)
+            ),
+            detail = DetailModel(
+                sharpenAmount = f("Sharpness", default = 0f),
+                sharpenRadius = f("SharpenRadius", default = 1f),
+                sharpenDetail = f("SharpenDetail", default = 25f),
+                sharpenMasking = f("SharpenEdgeMasking", default = 0f),
+                nrLuminance = f("LuminanceSmoothing", default = 0f),
+                nrLumDetail = f("LuminanceNoiseReductionDetail", default = 50f),
+                nrColor = f("ColorNoiseReduction", default = 0f)
+            ),
+            effects = EffectsModel(
+                vignetteAmount = f("PostCropVignetteAmount"),
+                vignetteMidpoint = f("PostCropVignetteMidpoint", default = 50f),
+                vignetteRoundness = f("PostCropVignetteRoundness"),
+                vignetteFeather = f("PostCropVignetteFeather", default = 50f),
+                grainAmount = f("GrainAmount"),
+                grainSize = f("GrainSize", default = 25f),
+                grainRoughness = f("GrainFrequency", default = 50f)
+            ),
+            calibration = CalibrationModel(
+                shadowTint = f("ShadowTint"),
+                redHue = f("RedHue"),
+                redSat = f("RedSaturation"),
+                greenHue = f("GreenHue"),
+                greenSat = f("GreenSaturation"),
+                blueHue = f("BlueHue"),
+                blueSat = f("BlueSaturation")
+            )
+        )
+    }
+
+    fun extractCropFromXmp(xmp: String): CropRegion {
+        val doc = parseSecureXml(xmp) ?: return CropRegion()
+        val attrs = extractCrsAttributes(doc)
+        val hasCrop = attrs["HasCrop"]?.equals("True", ignoreCase = true) == true
+        if (!hasCrop) return CropRegion()
+        return CropRegion(
+            left = (attrs["CropLeft"]?.toFloatOrNull() ?: 0f).coerceIn(0f, 1f),
+            top = (attrs["CropTop"]?.toFloatOrNull() ?: 0f).coerceIn(0f, 1f),
+            right = (attrs["CropRight"]?.toFloatOrNull() ?: 1f).coerceIn(0f, 1f),
+            bottom = (attrs["CropBottom"]?.toFloatOrNull() ?: 1f).coerceIn(0f, 1f),
+            angle = attrs["CropAngle"]?.toFloatOrNull() ?: 0f
+        )
     }
 }

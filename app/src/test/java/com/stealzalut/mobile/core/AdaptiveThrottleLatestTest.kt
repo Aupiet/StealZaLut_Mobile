@@ -128,4 +128,26 @@ class AdaptiveThrottleLatestTest {
 
         assertEquals(listOf("initial", "trailing"), executed)
     }
+
+    @Test
+    fun `newer request arriving before throttle delay supersedes pending request`() = testScope.runTest {
+        val executed = mutableListOf<String>()
+        val throttler = AdaptiveThrottleLatest<String>(
+            scope = this,
+            minIntervalMs = 200L,
+            maxIntervalMs = 500L,
+            initialIntervalMs = 200L
+        ) { req, _ ->
+            executed.add(req)
+            100L
+        }
+
+        throttler.submit("first")
+        throttler.submit("second")
+        val lastId = throttler.submit("third")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("first", "third"), executed)
+        assertEquals(lastId, throttler.latestCompletedRequestId)
+    }
 }

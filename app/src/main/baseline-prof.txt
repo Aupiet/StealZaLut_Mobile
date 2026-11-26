@@ -1,0 +1,21 @@
+# Baseline Profile rules for StealZaLUT Mobile startup & hot color-grading paths
+HSPLcom/stealzalut/mobile/StealZaLutApplication;->onCreate()V
+HSPLcom/stealzalut/mobile/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/stealzalut/mobile/MainActivity;->handleIncomingIntent(Landroid/content/Intent;)V
+HSPLcom/stealzalut/mobile/data/engine/EngineManager;->init(Landroid/content/Context;)V
+HSPLcom/stealzalut/mobile/data/engine/EngineManager;->get()Lcom/stealzalut/engine/kotlin/KotlinImageEngine;
+HSPLcom/stealzalut/mobile/data/engine/AndroidImageIoAdapter;->decodeRgb(Ljava/lang/String;I)Lcom/stealzalut/engine/io/DecodedRgbImage;
+HSPLcom/stealzalut/mobile/data/engine/AndroidImageIoAdapter;->encodeRgb([FIILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)Lcom/stealzalut/engine/io/EncodedImageResult;
+HSPLcom/stealzalut/mobile/data/repository/SettingsRepository;-><init>(Landroid/content/Context;)V
+HSPLcom/stealzalut/mobile/data/bridge/PythonBridgeRepository;-><init>(Landroid/content/Context;Lcom/stealzalut/mobile/data/cache/LruCacheManager;)V
+HSPLcom/stealzalut/mobile/ui/viewmodel/StealZaLutViewModel;-><init>(Landroid/app/Application;)V
+HSPLcom/stealzalut/mobile/ui/preview/GpuPreviewEngine;->updateShaderUniforms(Landroid/graphics/RuntimeShader;Lcom/stealzalut/mobile/ui/preview/PreviewRenderParams;)V
+HSPLcom/stealzalut/mobile/ui/screens/MainColorGradingScreenKt;->**(**)**
+HSPLcom/stealzalut/mobile/ui/screens/ApplyThemeScreenKt;->**(**)**
+HSPLcom/stealzalut/mobile/ui/screens/StandaloneEditorScreenKt;->**(**)**
+HSPLcom/stealzalut/mobile/ui/theme/ThemeKt;->**(**)**
+HSPLcom/stealzalut/mobile/ui/theme/SzlThemeSpec;->**(**)**
+HSPLcom/stealzalut/engine/kotlin/KotlinImageEngine;->**(**)**
+HSPLcom/stealzalut/engine/color/RgbSpaces;->**(**)**
+HSPLcom/stealzalut/engine/transfer/LookTransfer;->**(**)**
+HSPLcom/stealzalut/engine/lut/LutRefiner;->**(**)**

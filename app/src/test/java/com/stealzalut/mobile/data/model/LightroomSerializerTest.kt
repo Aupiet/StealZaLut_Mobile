@@ -168,4 +168,57 @@ class LightroomSerializerTest {
         assertEquals(8.0f, deserialized.calibration.shadowTint, 0.001f)
         assertEquals(-10.0f, deserialized.calibration.redHue, 0.001f)
     }
+
+    @Test
+    fun `toJson sanitizes NaN and Inf floats safely`() {
+        val dirty = LightroomDevelopModel(
+            basic = BasicAdjustmentsModel(exposure = Float.NaN, contrast = Float.POSITIVE_INFINITY)
+        )
+        val json = LightroomSerializer.toJson(dirty)
+        val restored = LightroomSerializer.fromJson(json)
+        assertEquals(0.0f, restored.basic.exposure, 1e-6f)
+        assertEquals(0.0f, restored.basic.contrast, 1e-6f)
+    }
+
+    @Test
+    fun `XMP serialization and deserialization round-trips model and crop`() {
+        val model = LightroomDevelopModel(
+            basic = BasicAdjustmentsModel(exposure = 0.75f, temp = 12f, contrast = -10f, saturation = 15f),
+            toneCurve = ToneCurveModel(rgbPoints = listOf(0f to 0f, 0.5f to 0.6f, 1f to 1f)),
+            colorMixer = ColorMixerModel(hueRed = 14f, satBlue = -20f),
+            colorGrading = ColorGradingModel(shadowHue = 220f, shadowSat = 30f, blending = 65f),
+            effects = EffectsModel(vignetteAmount = -25f, grainAmount = 18f)
+        )
+        val crop = CropRegion(left = 0.1f, top = 0.15f, right = 0.9f, bottom = 0.85f, angle = 2.0f)
+
+        val xmp = LightroomSerializer.toXmp(model, crop)
+        val restored = LightroomDeserializer.fromXmp(xmp)
+        val restoredCrop = LightroomDeserializer.extractCropFromXmp(xmp)
+
+        assertEquals(0.75f, restored.basic.exposure, 1e-3f)
+        assertEquals(12f, restored.basic.temp, 1e-3f)
+        assertEquals(-10f, restored.basic.contrast, 1e-3f)
+        assertEquals(14f, restored.colorMixer.hueRed, 1e-3f)
+        assertEquals(220f, restored.colorGrading.shadowHue, 1e-3f)
+        assertEquals(65f, restored.colorGrading.blending, 1e-3f)
+        assertEquals(-25f, restored.effects.vignetteAmount, 1e-3f)
+        assertEquals(3, restored.toneCurve.rgbPoints.size)
+        assertEquals(0.1f, restoredCrop.left, 1e-3f)
+        assertEquals(2.0f, restoredCrop.angle, 1e-3f)
+    }
+
+    @Test
+    fun `fromXmp rejects XXE DOCTYPE payloads safely`() {
+        val maliciousXmp = """
+            <?xml version="1.0"?>
+            <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="2.0" />
+              </rdf:RDF>
+            </x:xmpmeta>
+        """.trimIndent()
+        val model = LightroomDeserializer.fromXmp(maliciousXmp)
+        assertEquals(0.0f, model.basic.exposure, 1e-6f)
+    }
 }

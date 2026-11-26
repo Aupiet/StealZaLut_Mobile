@@ -3,6 +3,7 @@ package com.stealzalut.mobile.ui.theme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
@@ -18,7 +20,6 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.ArrowLeft
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoFixHigh
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShutterSpeed
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Transform
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
@@ -69,7 +71,6 @@ import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.ArrowLeft
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -113,6 +114,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShutterSpeed
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Transform
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
@@ -188,6 +190,7 @@ interface SzlIconSet {
     val actionEdit: ImageVector
     val actionClean: ImageVector
     val actionZoomIn: ImageVector
+    val actionSwap: ImageVector get() = statusArrowForward
 
     // Navigation Destinations
     val studio: ImageVector get() = navStudio
@@ -270,6 +273,7 @@ object RoundedSzlIconSet : SzlIconSet {
     override val actionEdit: ImageVector = Icons.Rounded.Edit
     override val actionClean: ImageVector = Icons.Rounded.CleaningServices
     override val actionZoomIn: ImageVector = Icons.Rounded.ZoomIn
+    override val actionSwap: ImageVector = Icons.Rounded.SwapHoriz
 
     override val navStudio: ImageVector = Icons.Rounded.Tune
     override val navEditor: ImageVector = Icons.Rounded.AutoFixHigh
@@ -285,7 +289,7 @@ object RoundedSzlIconSet : SzlIconSet {
     override val statusArrowBack: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack
     override val statusArrowForward: ImageVector = Icons.AutoMirrored.Rounded.ArrowForward
     override val statusArrowDropDown: ImageVector = Icons.Rounded.ArrowDropDown
-    override val statusArrowLeft: ImageVector = Icons.Rounded.ArrowLeft
+    override val statusArrowLeft: ImageVector = Icons.AutoMirrored.Rounded.ArrowLeft
     override val statusHistogram: ImageVector = Icons.Rounded.BarChart
     override val statusAspect: ImageVector = Icons.Rounded.AspectRatio
     override val statusBrightness: ImageVector = Icons.Rounded.BrightnessMedium
@@ -343,6 +347,7 @@ object OutlinedSzlIconSet : SzlIconSet {
     override val actionEdit: ImageVector = Icons.Outlined.Edit
     override val actionClean: ImageVector = Icons.Outlined.CleaningServices
     override val actionZoomIn: ImageVector = Icons.Outlined.ZoomIn
+    override val actionSwap: ImageVector = Icons.Outlined.SwapHoriz
 
     override val navStudio: ImageVector = Icons.Outlined.Tune
     override val navEditor: ImageVector = Icons.Outlined.AutoFixHigh
@@ -358,7 +363,7 @@ object OutlinedSzlIconSet : SzlIconSet {
     override val statusArrowBack: ImageVector = Icons.AutoMirrored.Outlined.ArrowBack
     override val statusArrowForward: ImageVector = Icons.AutoMirrored.Outlined.ArrowForward
     override val statusArrowDropDown: ImageVector = Icons.Outlined.ArrowDropDown
-    override val statusArrowLeft: ImageVector = Icons.Outlined.ArrowLeft
+    override val statusArrowLeft: ImageVector = Icons.AutoMirrored.Outlined.ArrowLeft
     override val statusHistogram: ImageVector = Icons.Outlined.BarChart
     override val statusAspect: ImageVector = Icons.Outlined.AspectRatio
     override val statusBrightness: ImageVector = Icons.Outlined.BrightnessMedium

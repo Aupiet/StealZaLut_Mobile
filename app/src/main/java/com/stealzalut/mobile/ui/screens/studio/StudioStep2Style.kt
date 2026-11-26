@@ -49,6 +49,7 @@ import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.ColorimetryPreset
 import com.stealzalut.mobile.ui.components.PaletteSwatchesView
+import com.stealzalut.mobile.ui.components.PresetThumbnailImage
 import com.stealzalut.mobile.ui.components.SzlEmptyState
 import com.stealzalut.mobile.ui.theme.icons
 
@@ -354,9 +355,18 @@ private fun StudioCinemaPresetCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                PresetThumbnailImage(
+                    thumbnailPath = preset.thumbnailPath,
+                    referenceImagePath = preset.referenceImagePath,
+                    paletteHexes = preset.paletteHexes,
+                    contentDescription = preset.name,
+                    modifier = Modifier
+                        .size(AppDimens.FilmstripThumbSize)
+                        .clip(RoundedCornerShape(AppDimens.CornerRadiusNormal))
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = preset.name,

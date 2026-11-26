@@ -52,4 +52,18 @@ class StudioFlowNavigationTest {
         delegate.navigateBackFromGuide()
         assertEquals(AppDestination.SETTINGS, stateFlow.value.currentDestination)
     }
+
+    @Test
+    fun `bottom navigation contains exactly 4 destinations without obsolete Palettes`() {
+        assertEquals(
+            listOf(
+                AppDestination.STUDIO,
+                AppDestination.EDITOR,
+                AppDestination.PROFILE,
+                AppDestination.SETTINGS
+            ),
+            AppDestination.entries.filter { it.isBottomBarItem }
+        )
+        assertEquals(false, AppDestination.entries.any { it.name == "PALETTES" })
+    }
 }

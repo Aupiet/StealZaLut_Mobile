@@ -1,45 +1,59 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val unsplashAccessKey: String = System.getenv("UNSPLASH_ACCESS_KEY")
+    ?: localProperties.getProperty("UNSPLASH_ACCESS_KEY")
+    ?: ""
+val catalogBaseUrl: String = System.getenv("CATALOG_BASE_URL")
+    ?: localProperties.getProperty("CATALOG_BASE_URL")
+    ?: ""
+
 android {
     namespace = "com.stealzalut.mobile"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.stealzalut.mobile"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        ndk {
-            // ABIs supported by Chaquopy – arm64-v8a covers most modern devices
-            abiFilters += setOf("arm64-v8a", "x86_64")
-        }
-
+        buildConfigField(
+            "String",
+            "UNSPLASH_ACCESS_KEY",
+            "\"${unsplashAccessKey.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        )
+        buildConfigField(
+            "String",
+            "CATALOG_BASE_URL",
+            "\"${catalogBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        )
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            ndk {
-                abiFilters.clear()
-                abiFilters += listOf("arm64-v8a")
-            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "src/main/keepRules/rules.keep")
         }
         debug {
-            ndk {
-                abiFilters.clear()
-                abiFilters += listOf("arm64-v8a", "x86_64")
-            }
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
     compileOptions {
@@ -61,6 +75,13 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 
@@ -74,10 +95,12 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.mlkit.face.detection)
 
     testImplementation(libs.junit)
     testImplementation(libs.junit.jupiter)

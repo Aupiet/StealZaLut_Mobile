@@ -96,6 +96,8 @@ fun StudioStep3Parameters(
     onSmoothSigmaChange: (Float) -> Unit,
     neutralLock: Float,
     onNeutralLockChange: (Float) -> Unit,
+    preserveVivid: Float = AppConstants.PRESERVE_VIVID_DEFAULT,
+    onPreserveVividChange: (Float) -> Unit = {},
     selectedLutSize: LutSize,
     onLutSizeSelected: (LutSize) -> Unit,
     isAnalyzingZones: Boolean = false,
@@ -281,6 +283,15 @@ fun StudioStep3Parameters(
                                             max = 1f,
                                             step = 0.01f,
                                             defaultValue = 0.0f
+                                        )
+                                        SzlSlider(
+                                            title = stringResource(R.string.param_preserve_vivid_title),
+                                            value = preserveVivid,
+                                            onValueChange = onPreserveVividChange,
+                                            min = 0f,
+                                            max = 1f,
+                                            step = 0.01f,
+                                            defaultValue = AppConstants.PRESERVE_VIVID_DEFAULT
                                         )
                                     }
                                     4 -> Column(

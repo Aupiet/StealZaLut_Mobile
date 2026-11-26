@@ -36,6 +36,7 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_EXPORT_QUALITY = "key_export_quality"
         private const val KEY_SELECTED_THEME_ID = "key_selected_theme_id"
         private const val KEY_DEVELOPER_MODE = "key_developer_mode"
+        private const val KEY_EXPORT_COLOR_SPACE = "key_export_color_space"
     }
 
     private fun loadSettings(): AppSettings {
@@ -47,6 +48,7 @@ class SettingsRepository(private val context: Context) {
         val quality = prefs.getInt(KEY_EXPORT_QUALITY, 95)
         val themeId = prefs.getString(KEY_SELECTED_THEME_ID, AppThemes.DEFAULT_THEME_ID) ?: AppThemes.DEFAULT_THEME_ID
         val devMode = prefs.getBoolean(KEY_DEVELOPER_MODE, false)
+        val colorSpace = prefs.getString(KEY_EXPORT_COLOR_SPACE, "srgb") ?: "srgb"
 
         return AppSettings(
             defaultLutSize = LutSize.fromSize(lutSizeVal),
@@ -56,7 +58,8 @@ class SettingsRepository(private val context: Context) {
             exportFormat = format,
             exportQuality = quality,
             selectedThemeId = themeId,
-            developerMode = devMode
+            developerMode = devMode,
+            exportColorSpace = colorSpace
         )
     }
 
@@ -72,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             .putInt(KEY_EXPORT_QUALITY, settings.exportQuality)
             .putString(KEY_SELECTED_THEME_ID, settings.selectedThemeId)
             .putBoolean(KEY_DEVELOPER_MODE, settings.developerMode)
+            .putString(KEY_EXPORT_COLOR_SPACE, settings.exportColorSpace)
             .apply()
         _settingsFlow.value = settings
     }

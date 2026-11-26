@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -150,7 +150,7 @@ fun SzlAccordionSection(
                         .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall)
                         .alpha(if (isSectionEnabled) 1.0f else AppConstants.OPACITY_DISABLED_CONTAINER)
                 ) {
-                    Divider(
+                    HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_DIVIDER),
                         thickness = AppDimens.DividerThickness,
                         modifier = Modifier.padding(bottom = AppDimens.SpacingSmall)

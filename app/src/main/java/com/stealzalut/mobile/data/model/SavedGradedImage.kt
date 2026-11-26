@@ -28,5 +28,6 @@ data class SavedGradedImage(
     val method: String? = "hm-mkl-hm",
     val intensity: Float = 1.0f,
     val referenceImagePath: String? = null,
-    val paletteHexes: List<String> = emptyList()
+    val paletteHexes: List<String> = emptyList(),
+    val originalFilePath: String? = null
 )

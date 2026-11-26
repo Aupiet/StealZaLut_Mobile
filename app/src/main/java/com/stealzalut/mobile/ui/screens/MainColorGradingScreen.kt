@@ -461,12 +461,6 @@ fun MainColorGradingScreen(
                     modifier = Modifier.padding(innerPadding)
                 )
             }
-            AppDestination.PALETTES -> {
-                PalettesScreen(
-                    viewModel = viewModel,
-                    modifier = Modifier.padding(innerPadding)
-                )
-            }
             AppDestination.PROFILE -> {
                 ProfileScreen(
                     viewModel = viewModel,

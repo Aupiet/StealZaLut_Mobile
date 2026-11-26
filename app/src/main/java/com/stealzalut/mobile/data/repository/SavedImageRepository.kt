@@ -75,7 +75,8 @@ class SavedImageRepository(private val context: Context) {
         method: String? = "hm-mkl-hm",
         intensity: Float = 1.0f,
         referenceImagePath: String? = null,
-        paletteHexes: List<String> = emptyList()
+        paletteHexes: List<String> = emptyList(),
+        originalFilePath: String? = null
     ): Result<SavedGradedImage> = withContext(Dispatchers.IO) {
         mutex.withLock {
             suspendRunCatching {
@@ -123,7 +124,8 @@ class SavedImageRepository(private val context: Context) {
                     method = effectiveMethod,
                     intensity = intensity,
                     referenceImagePath = referenceImagePath,
-                    paletteHexes = paletteHexes
+                    paletteHexes = paletteHexes,
+                    originalFilePath = originalFilePath
                 )
 
                 current.add(0, newItem)
@@ -176,7 +178,8 @@ class SavedImageRepository(private val context: Context) {
                         method = obj.optString("method", "hm-mkl-hm"),
                         intensity = obj.optDouble("intensity", 1.0).toFloat(),
                         referenceImagePath = obj.optString("referenceImagePath").takeIf { it.isNotBlank() },
-                        paletteHexes = paletteList
+                        paletteHexes = paletteList,
+                        originalFilePath = obj.optString("originalFilePath").takeIf { it.isNotBlank() }
                     )
                 )
             }
@@ -201,6 +204,7 @@ class SavedImageRepository(private val context: Context) {
                 put("intensity", item.intensity.toDouble())
                 put("referenceImagePath", item.referenceImagePath ?: "")
                 put("paletteHexes", JSONArray(item.paletteHexes))
+                put("originalFilePath", item.originalFilePath ?: "")
             }
             json.put(obj)
         }

@@ -1,6 +1,7 @@
 package com.stealzalut.engine.zones
 
 import com.stealzalut.engine.color.ColorSpace
+import com.stealzalut.engine.lut.LutGenerator
 import com.stealzalut.engine.transfer.ColorTransfer
 import kotlin.math.*
 
@@ -70,10 +71,143 @@ data class ZoneTransferModel(
     val params: ZoneBakeParams = ZoneBakeParams(),
     val analysisId: String = "",
     val sourceColours: ColourStats? = null,
-    val referenceColours: ColourStats? = null
+    val referenceColours: ColourStats? = null,
+    val zoneWeights: Map<Int, Float> = emptyMap()
 ) {
+    private class IdentityGridBakeCache(
+        val lutSize: Int,
+        val nodeCount: Int,
+        val baseLab: FloatArray,
+        val zoneIds: IntArray,
+        val weightedBgDelta: FloatArray,
+        val weightedZoneDeltas: Array<FloatArray>
+    )
+
+    @Volatile
+    @Transient
+    private var identityBakeCache: IdentityGridBakeCache? = null
+
     fun withTable(newTable: CorrespondenceTable) = copy(table = newTable)
     fun withParams(newParams: ZoneBakeParams) = copy(params = newParams)
+    fun withZoneWeights(weights: Map<Int, Float>) = copy(zoneWeights = weights)
+
+    /**
+     * Re-bakes a [lutSize]^3 3D RGB LUT for arbitrary per-zone weights in `[0f, 1.5f]`
+     * by reusing cached OKLab identity grid coordinates and softmax zone responsibilities.
+     */
+    fun bakeIdentityLutFast(
+        lutSize: Int,
+        weights: Map<Int, Float> = this.zoneWeights
+    ): FloatArray {
+        val cache = getOrBuildIdentityBakeCache(lutSize)
+        val total = cache.nodeCount * 3
+        val zScales = FloatArray(cache.zoneIds.size) { zi ->
+            (weights[cache.zoneIds[zi]] ?: 1.0f).coerceIn(0f, 1.5f)
+        }
+        val outLab = FloatArray(total)
+        val baseLab = cache.baseLab
+        val bgDelta = cache.weightedBgDelta
+        val zoneDeltas = cache.weightedZoneDeltas
+        val k = zScales.size
+        for (idx in 0 until total) {
+            var v = baseLab[idx] + bgDelta[idx]
+            for (zi in 0 until k) {
+                v += zScales[zi] * zoneDeltas[zi][idx]
+            }
+            outLab[idx] = v
+        }
+        ColorSpace.gamutCompress(outLab)
+        val outRgb = FloatArray(total)
+        for (i in 0 until cache.nodeCount) {
+            val idx = i * 3
+            ColorSpace.oklabToRgb(outLab[idx].coerceIn(0f, 1f), outLab[idx + 1], outLab[idx + 2], outRgb, idx)
+        }
+        return outRgb
+    }
+
+    private fun getOrBuildIdentityBakeCache(lutSize: Int): IdentityGridBakeCache {
+        identityBakeCache?.let { cached ->
+            if (cached.lutSize == lutSize) return cached
+        }
+        val identityRgb = LutGenerator.generateIdentityGrid(lutSize)
+        val n = identityRgb.size / 3
+        val baseLab = FloatArray(identityRgb.size)
+        for (i in 0 until n) {
+            val idx = i * 3
+            ColorSpace.rgbToOklab(identityRgb[idx], identityRgb[idx + 1], identityRgb[idx + 2], baseLab, idx)
+        }
+
+        val globalAppliedRgb = globalModel.apply(identityRgb)
+        val globalDelta = FloatArray(baseLab.size)
+        for (i in 0 until n) {
+            val idx = i * 3
+            ColorSpace.rgbToOklab(globalAppliedRgb[idx], globalAppliedRgb[idx + 1], globalAppliedRgb[idx + 2], globalDelta, idx)
+            globalDelta[idx] -= baseLab[idx]
+            globalDelta[idx + 1] -= baseLab[idx + 1]
+            globalDelta[idx + 2] -= baseLab[idx + 2]
+        }
+
+        val zones = source.zones
+        val k = zones.size
+        val logits = Array(n) { FloatArray(k + 1) }
+        for (i in 0 until n) {
+            logits[i][0] = params.backgroundLogit
+        }
+        for (zi in zones.indices) {
+            val zLogits = zoneLogit(baseLab, zones[zi], params)
+            val slot = zi + 1
+            for (i in 0 until n) {
+                logits[i][slot] = zLogits[i]
+            }
+        }
+
+        val softmaxWeights = Array(n) { FloatArray(k + 1) }
+        for (i in 0 until n) {
+            var maxLogit = Float.NEGATIVE_INFINITY
+            for (s in 0..k) if (logits[i][s] > maxLogit) maxLogit = logits[i][s]
+            var sumExp = 0.0f
+            for (s in 0..k) {
+                val e = exp(logits[i][s] - maxLogit)
+                softmaxWeights[i][s] = e
+                sumExp += e
+            }
+            val denom = max(sumExp, 1e-30f)
+            for (s in 0..k) softmaxWeights[i][s] /= denom
+        }
+
+        val weightedBgDelta = FloatArray(n * 3)
+        for (i in 0 until n) {
+            val w0 = softmaxWeights[i][0]
+            val idx = i * 3
+            weightedBgDelta[idx] = w0 * globalDelta[idx]
+            weightedBgDelta[idx + 1] = w0 * globalDelta[idx + 1]
+            weightedBgDelta[idx + 2] = w0 * globalDelta[idx + 2]
+        }
+
+        val zoneIds = IntArray(k) { zi -> zones[zi].id }
+        val weightedZoneDeltas = Array(k) { zi ->
+            val zDelta = zoneDelta(baseLab, zones[zi], table.link(zones[zi].id), reference, globalDelta)
+            val out = FloatArray(n * 3)
+            val slot = zi + 1
+            for (i in 0 until n) {
+                val wz = softmaxWeights[i][slot]
+                val idx = i * 3
+                out[idx] = wz * zDelta[idx]
+                out[idx + 1] = wz * zDelta[idx + 1]
+                out[idx + 2] = wz * zDelta[idx + 2]
+            }
+            out
+        }
+
+        return IdentityGridBakeCache(
+            lutSize = lutSize,
+            nodeCount = n,
+            baseLab = baseLab,
+            zoneIds = zoneIds,
+            weightedBgDelta = weightedBgDelta,
+            weightedZoneDeltas = weightedZoneDeltas
+        ).also { identityBakeCache = it }
+    }
 
     fun apply(colors: FloatArray): FloatArray {
         val n = colors.size / 3
@@ -121,13 +255,13 @@ data class ZoneTransferModel(
         val logits = Array(n) { FloatArray(k + 1) }
         val deltas = Array(k + 1) { FloatArray(n * 3) }
 
-        // slot 0: background logit and global delta
+        // slot 0: background logit and unscaled global delta so lowering one zone never shifts other zones
         for (i in 0 until n) {
             logits[i][0] = params.backgroundLogit
         }
         System.arraycopy(globalDelta, 0, deltas[0], 0, n * 3)
 
-        // slots 1..k: zone logit and zone delta
+        // slots 1..k: zone logit and zone delta with isolated [0f, 1.5f] weighting
         for (zi in zones.indices) {
             val zone = zones[zi]
             val slot = zi + 1
@@ -135,7 +269,14 @@ data class ZoneTransferModel(
             for (i in 0 until n) logits[i][slot] = zLogits[i]
 
             val zDelta = zoneDelta(lab, zone, table.link(zone.id), reference, globalDelta)
-            System.arraycopy(zDelta, 0, deltas[slot], 0, n * 3)
+            val zWeight = (zoneWeights[zone.id] ?: 1.0f).coerceIn(0f, 1.5f)
+            if (zWeight == 1.0f) {
+                System.arraycopy(zDelta, 0, deltas[slot], 0, n * 3)
+            } else {
+                for (idx in 0 until n * 3) {
+                    deltas[slot][idx] = zDelta[idx] * zWeight
+                }
+            }
         }
 
         // Softmax per pixel
@@ -553,7 +694,8 @@ fun fitZoneTransfer(
     refH: Int,
     zoneCount: Int = KMeans.DEFAULT_ZONE_COUNT,
     params: ZoneBakeParams? = null,
-    userOverrides: Map<String, Int>? = null
+    userOverrides: Map<String, Int>? = null,
+    zoneWeights: Map<Int, Float>? = null
 ): ZoneTransferModel {
     val srcPal = KMeans.analyzeZones(source, srcW, srcH, zoneCount)
     val refPal = KMeans.analyzeZones(reference, refW, refH, zoneCount)
@@ -568,7 +710,8 @@ fun fitZoneTransfer(
         params = params ?: ZoneBakeParams(),
         analysisId = KMeans.analysisId(source, srcW, srcH, reference, refW, refH, zoneCount),
         sourceColours = KMeans.colorStats(source, srcW, srcH),
-        referenceColours = KMeans.colorStats(reference, refW, refH)
+        referenceColours = KMeans.colorStats(reference, refW, refH),
+        zoneWeights = zoneWeights ?: emptyMap()
     )
 
     table = harmonizeConflicts(model)

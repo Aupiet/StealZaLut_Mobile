@@ -29,9 +29,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -128,7 +128,7 @@ fun ZonePaletteVisualization(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        TabRow(
+        PrimaryTabRow(
             selectedTabIndex = activeTab
         ) {
             Tab(
@@ -679,6 +679,317 @@ fun ZonePaletteVisualization(
         reference = reference,
         zoneTransfer = null
     )
+}
+
+/**
+ * Compact Amber Noir Zone Panel for Studio Live V5 (`23:228`):
+ * - 3 equal single-line action buttons (`Analyser | Masque | Reset`)
+ * - Rounded card showing `SOURCE | CORRESPONDANCES | CIBLE` up to 5 tonal zones
+ * - Selected zone highlights the connecting line and circles in amber (`primary`)
+ * - Compact bottom slider adjusting weight of the selected zone
+ */
+@Composable
+fun StudioZonesPanel(
+    source: ZonePaletteAnalysis?,
+    reference: ZonePaletteAnalysis?,
+    zoneTransfer: ZoneTransferSummary?,
+    selectedZoneIndex: Int,
+    hasActiveMask: Boolean,
+    zoneWeight: Float,
+    isAnalyzingZones: Boolean,
+    onAnalyzeClick: () -> Unit,
+    onToggleMaskClick: () -> Unit,
+    onResetClick: () -> Unit,
+    onZoneSelected: (Int) -> Unit,
+    onZoneCorrespondenceChanged: (Int, Int) -> Unit,
+    onZoneWeightChange: (Float) -> Unit,
+    onOpenExplorer: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val sourceZones = remember(zoneTransfer, source) {
+        val raw = if (zoneTransfer?.sourceZones?.isNotEmpty() == true) {
+            zoneTransfer.sourceZones
+        } else {
+            source?.zones?.mapIndexed { i, d -> d.toZoneInfo(i) } ?: emptyList()
+        }
+        raw.take(5)
+    }
+    val refZones = remember(zoneTransfer, reference) {
+        val raw = if (zoneTransfer?.referenceZones?.isNotEmpty() == true) {
+            zoneTransfer.referenceZones
+        } else {
+            reference?.zones?.mapIndexed { i, d -> d.toZoneInfo(i) } ?: emptyList()
+        }
+        raw.take(5)
+    }
+    val correspondenceMap = remember(zoneTransfer) {
+        zoneTransfer?.correspondence?.associate { it.sourceZone to it.primaryTarget } ?: emptyMap()
+    }
+    val activeIdx = if (selectedZoneIndex in sourceZones.indices) selectedZoneIndex else 0
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+    ) {
+        // 3 equal action pills: Analyser | Masque | Reset
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ZoneActionButton(
+                label = stringResource(R.string.studio_zones_btn_analyze),
+                selected = isAnalyzingZones || sourceZones.isNotEmpty(),
+                onClick = onAnalyzeClick,
+                modifier = Modifier.weight(1f)
+            )
+            ZoneActionButton(
+                label = stringResource(R.string.studio_zones_btn_mask),
+                selected = hasActiveMask,
+                onClick = onToggleMaskClick,
+                modifier = Modifier.weight(1f)
+            )
+            ZoneActionButton(
+                label = stringResource(R.string.studio_zones_btn_reset),
+                selected = false,
+                onClick = onResetClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // Amber Noir Correspondence Card
+        Surface(
+            shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingSmall),
+                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.studio_zones_col_source),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        text = stringResource(R.string.studio_zones_col_correspondences),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        text = stringResource(R.string.studio_zones_col_target),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                if (isAnalyzingZones) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(AppDimens.ZonePlaceholderHeight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(AppDimens.IconMedium),
+                            strokeWidth = AppDimens.BorderThick,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else if (sourceZones.isEmpty() || refZones.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = AppDimens.SpacingNormal),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(AppDimens.BorderMedium, MaterialTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
+                                .clickable(onClick = onOpenExplorer)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.studio_zones_explore_cta),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(
+                                    horizontal = AppDimens.SpacingLarge,
+                                    vertical = AppDimens.SpacingSmall
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    sourceZones.forEachIndexed { idx, srcZone ->
+                        val isRowSelected = idx == activeIdx
+                        val mappedTargetId = correspondenceMap[srcZone.id]
+                        val targetZone = refZones.firstOrNull { it.id == mappedTargetId }
+                            ?: refZones.getOrNull(idx)
+                            ?: srcZone
+                        val srcColor = srcZone.hex.toComposeColor(MaterialTheme.colorScheme.surfaceVariant)
+                        val tgtColor = targetZone.hex.toComposeColor(MaterialTheme.colorScheme.primary)
+                        val zoneLabel = studioZoneShortName(idx, srcZone.name)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
+                                .clickable { onZoneSelected(idx) }
+                                .padding(vertical = AppDimens.SpacingMicro),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(AppDimens.ZoneCircleSize)
+                                    .clip(CircleShape)
+                                    .background(srcColor)
+                                    .border(
+                                        width = if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin,
+                                        color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = CircleShape
+                                    )
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = AppDimens.SpacingSmall),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin)
+                                        .background(
+                                            if (isRowSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                )
+                                Text(
+                                    text = zoneLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isRowSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = AppDimens.SpacingExtraSmall)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin)
+                                        .background(
+                                            if (isRowSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(AppDimens.ZoneCircleSize)
+                                    .clip(CircleShape)
+                                    .background(tgtColor)
+                                    .border(
+                                        width = if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin,
+                                        color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        if (selectedZoneIndex >= 0 && selectedZoneIndex != idx) {
+                                            val srcZoneId = sourceZones.getOrNull(selectedZoneIndex)?.id ?: (selectedZoneIndex + 1)
+                                            val refZoneId = refZones.getOrNull(idx)?.id ?: (idx + 1)
+                                            onZoneCorrespondenceChanged(srcZoneId, refZoneId)
+                                        } else {
+                                            onZoneSelected(idx)
+                                        }
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sourceZones.isNotEmpty() && refZones.isNotEmpty()) {
+            SzlSlider(
+                title = stringResource(R.string.studio_zones_weight_label, activeIdx + 1),
+                value = zoneWeight,
+                onValueChange = onZoneWeightChange,
+                min = 0f,
+                max = 1.5f,
+                step = 0.01f,
+                defaultValue = 1.0f
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoneActionButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = if (selected) null else BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .defaultMinSize(minHeight = AppDimens.PillHeightCompact)
+            .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun studioZoneShortName(idx: Int, fallback: String): String = when (idx) {
+    0 -> stringResource(R.string.studio_zones_name_0)
+    1 -> stringResource(R.string.studio_zones_name_1)
+    2 -> stringResource(R.string.studio_zones_name_2)
+    3 -> stringResource(R.string.studio_zones_name_3)
+    4 -> stringResource(R.string.studio_zones_name_4)
+    else -> fallback
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

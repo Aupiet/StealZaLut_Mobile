@@ -50,15 +50,11 @@ graph LR
 ```
 
 1. **Étape 1 : Pure Filter**
-   - Implémente les algorithmes de transfert optimal de distributions : `hm-mkl-hm`, `mkl`, `hm-mvgd-hm`, `mvgd`, `reinhard` (CIE $L^*a^*b^*$ D65), `hm` (Histogram Matching 1D par canal), `zones` (segmentation K-means et correspondances interactives de zones avec réaffectation manuelle WYSIWYG) et `ambiance` (transfert de dominante chromatique et d'humeur tonale en Oklab).
-   - Construit une table de correspondance 3D unifiée (`compute_lut` / `generate_lut_from_pair`) à partir d'échantillons conservant l'aspect ratio et les détails lumineux fins.
+   - Implémente les algorithmes de transfert optimal 100 % Kotlin dans `:engine` : `hm-mkl-hm`, `mkl`, `hm`, `reinhard` (CIE $L^*a^*b^*$ D65), `oklab`, `ambiance`, `look` (courbe tonale + transport optimal 3D en Oklab), et `zones` (segmentation K-means et correspondances interactives avec réaffectation manuelle WYSIWYG).
+   - Construit une table de correspondance 3D unifiée dans l'espace cible choisi (`sRGB`, `Display P3`, `Adobe RGB`, `Rec.709`) avec préservation des couleurs vives (`preserveVivid`) et export Lightroom `.xmp` / JSON.
 2. **Étape 2 : Retravail du Filtre (Calibration)**
    - **Intensité globale** : Interpolation linéaire fluide entre l'image originale et le filtre pur.
-   - **Luma Lock** : Verrouillage de la luminance perçue dans l'espace perceptuel uniforme OKLab.
-   - **Extremes Roll-off** : Préservation progressive des blancs spéculaires ($L > 0.85$) et des ombres profondes ($L < 0.15$) via lissage polynomial `smoothstep`.
-   - **Neutral Axis Lock** : Protection des gris neutres et des tons achromatiques ($C < 0.03$) contre les dominantes parasites.
-   - **Skin Tone Lock** : Masquage gaussien perceptuel ciblé sur les carnations humaines ($h \in [20^\circ, 65^\circ]$, $C \in [0.03, 0.25]$).
-   - **Lissage Spatial 3D** : Convolutions gaussiennes 3D séparables garantissant des dégradés réguliers sans bandes ni postérisation.
+   - **Luma Lock**, **Preserve Vivid Colors**, **Extremes Roll-off**, **Neutral Axis Lock**, **Skin Tone Lock** et **Lissage Spatial 3D** en espace perceptuel OKLab.
 3. **Étape 3 : Post-Grading & Effets Studio**
    - **Lumière** : Exposition calibrée en EV ($2^{EV}$ en espace linéaire), Contraste pondéré, Hautes Lumières et Ombres.
    - **Couleur** : Balance des blancs (Température Kelvin et Teinte vert-magenta), Saturation globale et Vibrance intelligente (amplification prioritaire des tons désaturés sans sursaturer les visages).
@@ -69,11 +65,9 @@ graph LR
 ### 2.2 Relais Studio ↔ Éditeur & Spécialisation des Rôles (Règle WYSIWYG)
 
 Pour garantir une expérience professionnelle sans ambiguïté et un respect absolu de la règle d'or WYSIWYG :
-- **Studio (Étalonnage Pur)** : Se concentre à 100% sur le transfert colorimétrique par 3D LUT (`HM_MKL_HM`, `MKL`, `Reinhard`, `HM`, `Zones` avec graphe de correspondances interactif `ZonePaletteVisualization`, et `Ambiance`). Les étapes 1 et 3 sont épurées de tout doublon d'édition. L'étape 3 propose une organisation sans défilement en 4 onglets optimisés (**Algorithme**, **Grille 3D LUT**, **Lumière** avec Verrouillage de Luminance, **Couleur** avec Protection des Tons Chairs, Axe Neutre et Lissage Spatial 3D). L'étape 5 intègre un bouton d'enregistrement direct de la photo étalonnée en galerie (`Enregistrer la photo dans la galerie`).
-- **Support Universel RAW & DNG** : Intégration d'un sélecteur dédié (« Ouvrir RAW / DNG ») via le sélecteur de fichiers système Android (SAF), décodage des aperçus EXIF intégrés et prise en charge des négatifs numériques DNG/RAW via le plugin TIFF de Pillow.
-- **Guide des Outils Interactif Étendu (15 Outils Unifiés & Création de LUT)** :
-  - Intègre l'ensemble des fonctionnalités majeures de retouche et de création de LUT par image de référence (Recadrage, Courbes, Mixeur HSL, Étalonnage 3 Voies, Étalonnage Capteur, Netteté, Optique, Géométrie, Flou d'objectif, Effets & Grain, Algorithmes de transfert, Masques & Protections OKLab, Résolution de grille 3D 17³/33³/64³, Exportation `.cube`).
-  - Démonstration interactive avant/après basée sur les photos d'exemple réelles (Photo de départ, Photo étalonnée, Palette de référence).
+- **Studio (Étalonnage Pur)** : Se concentre à 100% sur le transfert colorimétrique par 3D LUT (`HM_MKL_HM`, `MKL`, `Reinhard`, `HM`, `Oklab`, `Ambiance`, `Look`, `Zones` avec graphe de correspondances interactif `ZonePaletteVisualization`). L'étape 3 propose une organisation sans défilement en 4 onglets (**Algorithme**, **Grille 3D LUT**, **Lumière** avec Verrouillage de Luminance, **Couleur** avec Protection des Tons Chairs, Axe Neutre, Lissage Spatial 3D et Préservation des Couleurs Vives). Les paramètres moteur permettent également de sélectionner l'espace cible `.cube` (`sRGB`, `Display P3`, `Adobe RGB`, `Rec.709`).
+- **Support Universel RAW & DNG** : Sélecteur SAF dédié, décodage EXIF/sRGB via `AndroidImageIoAdapter` et prise en charge DNG/RAW via `RawDecoder` Kotlin.
+- **Guide des Outils Interactif Étendu (17 Outils Unifiés & Création de LUT)** : Couvre Recadrage, Courbes, Mixeur HSL, Étalonnage 3 Voies, Étalonnage Capteur, Netteté, Optique, Géométrie, Flou d'objectif, Effets & Grain, Transfert de style, Algorithmes, Masques OKLab, Grille 3D, Export `.cube`, Look Transfer et Espaces RVB Large Gamut.
 - **Dialogue d'Exportation Haute Fidélité Réglable** : Choix direct dans la boîte de dialogue de la résolution cible (1080p FHD, 1440p QHD, 4K UHD, Natif), du format (JPEG, PNG) et de la qualité de compression avec estimation en temps réel du poids en Mo et des dimensions en pixels.
 - **Bouton « Retoucher dans l'éditeur » (Étape 5)** : Permet de basculer instantanément le résultat de l'étalonnage Studio vers l'éditeur autonome en exportant la 3D LUT en cache (`editorCustomLutPath`). L'éditeur s'ouvre avec la photo source, la LUT préchargée, tous les curseurs à zéro et un affichage instantané sans délai de recalcul (parité WYSIWYG prouvée avec $\Delta \le 1$ niveau 8 bits).
 - **Auto-Edit « LightCraft » dans l'Éditeur** : L'analyse optique logarithmique Rec. 2020 calibrée sur carte 18% est directement intégrée dans l'éditeur autonome, ajustant dynamiquement l'exposition, le contraste, les ombres, les hautes lumières et la vibrance de manière idempotente ($auto(auto(x)) == auto(x)$).
@@ -88,7 +82,7 @@ Un espace de création dédié accessible directement depuis la barre de navigat
 - **Importation de LUTs externes & Presets dynamiques** : Chargez n'importe quel fichier `.cube` tiers et appliquez-lui le pipeline complet (Retravail Étape 2 + Grading Étape 3) ou piochez dans vos presets personnalisés sans dépendance de styles en dur.
 - **Prévisualisation GPU Instantanée à 2 Étages (AGSL RuntimeShader & ColorMatrix)** :
   - *Étage 1 (GPU / < 1 ms, 60–120 FPS)* : Rendu instantané sur 100% des outils (Exposition, Contraste, Balance des blancs, Courbes paramétriques et Courbes par points RGB/Rouge/Vert/Bleu via 1D LUT $256\times 1$, Mixeur HSL 8 bandes, Point Color, Roues Color Grading 3 voies, Étalonnage capteur, Vignettage, Grain et Netteté). Les toggles d'activation/désactivation de sections sont reflétés en temps réel. Le calcul opère par deltas relatifs ($\Delta = \text{actuel} - \text{Python}$).
-  - *Étage 2 (Fidélité maximale avec throttle adaptatif)* : Régulation intelligente du flux (`AdaptiveThrottleLatest`) calculant à un intervalle adaptatif $\approx 2.5\times$ la durée réelle du dernier rendu (borné entre 80 ms et 600 ms). 1 seul calcul Chaquopy en vol à la fois, conservation de la dernière demande et exécution finale garantie au relâchement. Les réponses obsolètes sont ignorées par `requestId` séquentiel et la synchronisation différentielle $\Delta = P_n - P_k$ supprime tout clignotement ou saut visuel.
+  - *Étage 2 (Fidélité maximale avec throttle adaptatif)* : Régulation intelligente du flux (`AdaptiveThrottleLatest`) calculant à un intervalle adaptatif $\approx 2.5\times$ la durée réelle du dernier rendu (borné entre 80 ms et 600 ms). 1 seul calcul moteur `:engine` en vol à la fois, conservation de la dernière demande et exécution finale garantie au relâchement. Les réponses obsolètes sont ignorées par `requestId` séquentiel et la synchronisation différentielle $\Delta = P_n - P_k$ supprime tout clignotement ou saut visuel.
 - **Physique de Recadrage & Redressement Fluide (`CropPhysics`)** :
   - *Verrouillage strict des ratios* : Libre, Original, Carré 1:1, Portrait 4:5, Photo 3:2, Cinéma 16:9 calculés sur les pixels physiques réels ($k = \frac{W_{\text{image}}}{H_{\text{image}} \cdot R_{\text{target}}}$).
   - *Ergonomie tactile pro* : 8 poignées (équerres L-brackets blanches de 3 dp avec ombre portée, encoches centrales) et zones de capture généreuses (44 dp).
@@ -142,103 +136,61 @@ Un espace de création dédié accessible directement depuis la barre de navigat
 
 ---
 
-### 2.7 Centre d'Aide & Guide Interactif des 12 Outils Photographiques
+### 2.7 Centre d'Aide & Guide Interactif des 17 Outils Photographiques
 
 Pour accompagner les photographes sans encombrer le flux d'édition :
-- **Catalogue complet des 12 outils** : Fiches détaillées pour le Recadrage & Redressement, Courbes de tonalité, Mixeur HSL, Color Grading, Profils capteur, Détails & Netteté, Corrections optiques, Déformation géométrique, Flou d'objectif bokeh, Effets & Grain, LUTs 3D, et Transfert de style.
-- **Comparateur Tactile Unifié `DoubleViewComparison`** : Utilise le même composant d'excellence que le Studio avec les modes Split-Wipe (rideau draggable), Side-by-Side (côte à côte) et Hold-to-Compare (appui maintenu).
+- **Catalogue complet des 17 outils** : Fiches détaillées pour le Recadrage & Redressement, Courbes de tonalité, Mixeur HSL, Color Grading, Profils capteur, Détails & Netteté, Corrections optiques, Déformation géométrique, Flou d'objectif bokeh, Effets & Grain, LUTs 3D, Transfert de style, Algorithmes, Masques OKLab, Grille 3D, Look Transfer et Espaces RVB Large Gamut.
+- **Comparateur Tactile Unifié `DoubleViewComparison`** : Modes Split-Wipe (rideau draggable), Side-by-Side (côte à côte), Hold-to-Compare (appui maintenu) et **LUT A vs LUT B**.
 - **Démonstrations Réelles & Effets Pré-rendus en Cache** : Intégration de photographies réelles d'étalonnage (`guide_sample_depart.jpg`, `guide_sample_etalonnee.jpg`, `guide_sample_reference.jpg`) avec génération et mise en cache mémoire d'effets contextuels fluides pour chaque outil.
 - **Navigation Hiérarchique Sans Faille** : Le retour arrière depuis un outil ramène directement à la liste des outils sans quitter inopportunément la section d'aide.
 
 ## 3. Architecture Technique
 
-StealZaLUT Mobile s'appuie sur une Clean Architecture réactive liant l'UI déclarative Jetpack Compose au moteur vectorisé NumPy/SciPy via Chaquopy :
+StealZaLUT Mobile s'appuie sur une Clean Architecture réactive (navigation principale en 4 onglets : **Studio**, **Éditeur**, **Profil**, **Réglages**) liant l'UI déclarative Jetpack Compose au moteur **100 % Kotlin JVM pur (`:engine`)** :
 
 ```mermaid
 graph TD
-    subgraph UI ["Couche Présentation Jetpack Compose"]
-        ApplyScreen["Studio de Gradation\n(ApplyThemeScreen.kt)"]
-        EditorScreen["Éditeur Photo Seul\n(StandaloneEditorScreen.kt)"]
-        PalettesScreen["Bibliothèque & Palettes\n(PalettesScreen.kt)"]
+    subgraph UI ["Couche Présentation Jetpack Compose (4 Onglets)"]
+        StudioScreen["Studio Live Unifié\n(Looks • Réglages • Zones • Explorer\nLook Matrix 2x2 • Export Sheet)"]
+        EditorScreen["Éditeur Photo Autonome\n(StandaloneEditorScreen.kt)"]
+        ProfileScreen["Profil Instagram & Carrousel\n(ProfileScreen.kt)"]
+        SettingsScreen["Réglages & Thèmes\n(SettingsScreen.kt + Guide)"]
     end
 
-    subgraph VM ["Couche Métier Android"]
-        ViewModel["StealZaLutViewModel.kt\n(StateFlow, Debounce 150ms, Coroutines)"]
-        BridgeRepo["PythonBridgeRepository.kt\n(Façade Chaquopy thread-safe)"]
+    subgraph VM ["Couche Métier & Cache Android"]
+        LiveVM["StudioLiveViewModel.kt\n(LOD Progressif • GPU 120 FPS • RenderBitmapCache)"]
+        MainVM["StealZaLutViewModel.kt\n(EditorSession • Presets • AppContainer)"]
+        DataLayer["HybridCatalogSource (Local/R2)\nUnsplashPhotoSource • RecentSourcePhotosStore (TTL 7j)"]
     end
 
-    subgraph CorePython ["Moteur Vectorisé Python (Chaquopy 17.2.0 / Python 3.10)"]
-        Bridge["bridge.py (Points d'entrée)"]
-        Pipeline["core/pipeline.py (Pipeline 3 Étapes)"]
-        ColorSpace["core/color_space.py (sRGB / OKLab / Linear)"]
-        ColorTransfer["core/color_transfer.py (MKL, MVGD, Reinhard, HM)"]
-        LutEngine["core/lut_engine.py (Lattice 3D, Trilinear)"]
-        LutExport["core/lut_export.py (Adobe .cube)"]
-        AutoEdit["core/auto_edit.py (LightCraft Tone Mapping)"]
-        PresetManager["core/preset_manager.py (.szlpreset CRUD)"]
+    subgraph CoreEngine ["Moteur 100 % Kotlin JVM Pur (:engine)"]
+        Transfer["ColorTransfer & LookTransfer\n(HM-MKL-HM, MKL, HM, Reinhard, OKLab, Ambiance)"]
+        Zones["Zones & K-Means OKLab\n(ZoneTransfer • Poids sélectifs • Masques)"]
+        LutEngine["LutGenerator • LutRefiner • BatchLutPreviewer\n(Treillis 33³/65³ • Trilinear • Adobe .cube)"]
+        Analysis["LocalColorAnalyzer • AutoLutCalibrator\n(OKLCH • Complémentaires • Auto-Edit Rec. 2020)"]
+        Raw["RawDecoder (DNG/TIFF) & LightroomColorPipeline"]
     end
 
-    UI --> ViewModel
-    ViewModel --> BridgeRepo
-    BridgeRepo --> Bridge
-    Bridge --> Pipeline & ColorTransfer & LutEngine & LutExport & AutoEdit & PresetManager
-    Pipeline --> ColorSpace & LutEngine
+    UI --> LiveVM & MainVM
+    LiveVM --> DataLayer & CoreEngine
+    MainVM --> CoreEngine
 ```
 
 ---
 
-## 4. Tests et Instructions de Build
+## 4. Tests, Sécurité et Instructions de Build
 
 ### Prérequis
-- **Android Studio** : Ladybug ou supérieur
-- **JDK** : Version 25, conformément au toolchain Gradle du projet (`gradle/gradle-daemon-jvm.properties`)
-- **Python** : 3.10 ou supérieur (avec `numpy`, `scipy`, `pillow`, `pytest`)
+- **Android Studio / SDK** : `compileSdk = 36`, `targetSdk = 36`, `minSdk = 24`
+- **JDK** : Version 25 (`gradle/gradle-daemon-jvm.properties`)
 
-Si Gradle ne détecte pas le JDK requis, définissez `org.gradle.java.home` dans le fichier utilisateur `~/.gradle/gradle.properties` (non versionné).
-Sous Windows, le chemin du JDK peut être configuré dans `%USERPROFILE%\.gradle\gradle.properties`.
-
-### Exécuter les tests unitaires Python (Core mathématique)
-**PowerShell (Windows) :**
+### Validation Design System & Tests unitaires (`:engine` + `:app`)
 ```powershell
-$env:PYTHONPATH="app/src/main/python"
-pytest tests/ -q
+python scripts/check_guard_violations.py
+.\gradlew.bat :engine:test :app:testDebugUnitTest --quiet
+.\gradlew.bat :app:assembleRelease --quiet
 ```
-**Bash (Linux / macOS) :**
-```bash
-PYTHONPATH=app/src/main/python pytest tests/ -q
-```
-> **Résultat attendu :** 142 tests passés avec succès (validation des conversions OKLab, transport optimal MKL/MVGD, algorithme de zones avec réaffectation et invalidation de cache, transfert ambiance, génération de LUTs, baking 3 étapes, format Adobe `.cube`, tiling mémoire anti-OOM, préservation EXIF, persistance presets v2 et parité GPU preview).
-
-### Exécuter les tests unitaires Android (Kotlin JVM)
-**PowerShell (Windows) :**
-```powershell
-.\gradlew.bat testDebugUnitTest
-```
-**Bash (Linux / macOS) :**
-```bash
-./gradlew testDebugUnitTest
-```
-> **Résultat attendu :** 120 tests unitaires JVM passés avec succès (garde du Design System sans violation, contrastes WCAG AA, relais Studio ↔ Éditeur, persistance JSON, exports SAF, physique de recadrage CropPhysics, interpolation Fritsch-Carlson, gestionnaire de projets, parité GPU preview AGSL pour courbes par points et point color, régulation adaptative AdaptiveThrottleLatest, copie/collage de réglages, pile Undo/Redo et registre du guide). L'application comprend également 2 tests instrumentés (`androidTest`) pour un total de 122 tests Kotlin.
-
-### Lancer l'analyse statique Android Lint
-**PowerShell (Windows) :**
-```powershell
-.\gradlew.bat lintDebug
-```
-**Bash (Linux / macOS) :**
-```bash
-./gradlew lintDebug
-```
-
-### Compiler le projet Android
-**PowerShell (Windows) :**
-```powershell
-.\gradlew.bat compileDebugKotlin
-```
-**Bash (Linux / macOS) :**
-```bash
-./gradlew compileDebugKotlin
-```
+> **Baseline Profiles & Durcissement :** `androidx.profileinstaller` + `app/src/main/baseline-prof.txt`, `file_paths.xml` cloisonné, règles `backup_rules.xml` / `data_extraction_rules.xml`, Predictive Back SDK 36. Voir [SECURITY.md](SECURITY.md) et [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -263,4 +215,4 @@ PYTHONPATH=app/src/main/python pytest tests/ -q
 Projet sous licence [MIT](LICENSE).
 Inspiré par le projet original [StealZaLUT Desktop](https://github.com/whoismathieu/stealzalut.git) par Mathieu.
 
-*Dernière mise à jour : 25 novembre 2026*
+*Dernière mise à jour : 26 novembre 2026*

@@ -363,4 +363,32 @@ class CropRegionTest {
         assertEquals(0.3f, centered.top, 1e-4f)
         assertEquals(0.7f, centered.bottom, 1e-4f)
     }
+
+    @Test
+    fun `bottom left free drag extends bottom edge within top+minDim to 1f without throwing`() {
+        val initial = CropRegion(left = 0.2f, top = 0.3f, right = 0.8f, bottom = 0.7f)
+        val dragged = CropPhysics.applyDrag(
+            crop = initial,
+            handle = DragHandle.BOTTOM_LEFT,
+            dx = -0.1f,
+            dy = 0.2f,
+            ratio = CropAspectRatio.FREE,
+            imageWidth = 1000,
+            imageHeight = 1000
+        )
+        assertEquals(0.1f, dragged.left, 1e-4f)
+        assertEquals(0.9f, dragged.bottom, 1e-4f)
+
+        val lockedDragged = CropPhysics.applyDrag(
+            crop = CropRegion(left = 0.02f, top = 0.02f, right = 0.98f, bottom = 0.98f),
+            handle = DragHandle.BOTTOM_RIGHT,
+            dx = -0.5f,
+            dy = 0f,
+            ratio = CropAspectRatio.LANDSCAPE_16_9,
+            imageWidth = 1000,
+            imageHeight = 1000
+        )
+        assertTrue(lockedDragged.right > lockedDragged.left)
+        assertTrue(lockedDragged.bottom > lockedDragged.top)
+    }
 }

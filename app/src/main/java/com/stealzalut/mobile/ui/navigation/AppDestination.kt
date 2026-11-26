@@ -10,9 +10,8 @@ import com.stealzalut.mobile.ui.theme.SzlIconSet
  * Top-level functional navigation destinations in StealZaLUT Mobile:
  * 1. STUDIO   : Fast color grading (Source + Reference -> 120 FPS GPU Preview -> Export .cube / Image)
  * 2. EDITOR   : Standalone Photo Editor (Single Photo -> Step 2 Calibrate & Step 3 Grading -> Presets)
- * 3. PALETTES : Color palette extractor and saved presets library
- * 4. PROFILE  : Personal library of saved graded photos and reusable color looks
- * 5. SETTINGS : Engine defaults (LUT size, algorithm, language, cache cleanup)
+ * 3. PROFILE  : Personal library of saved graded photos and reusable color looks
+ * 4. SETTINGS : Engine defaults (LUT size, algorithm, language, cache cleanup)
  */
 enum class AppDestination(
     val route: String,
@@ -34,13 +33,6 @@ enum class AppDestination(
         titleRes = R.string.editor_title,
         subtitleRes = R.string.dest_subtitle_editor,
         iconProvider = { it.navEditor }
-    ),
-    PALETTES(
-        route = "palettes",
-        labelRes = R.string.nav_palettes,
-        titleRes = R.string.palettes_header_title,
-        subtitleRes = R.string.dest_subtitle_palettes,
-        iconProvider = { it.navPalettes }
     ),
     PROFILE(
         route = "profile",

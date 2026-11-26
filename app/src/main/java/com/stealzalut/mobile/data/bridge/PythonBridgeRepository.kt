@@ -1,69 +1,93 @@
 package com.stealzalut.mobile.data.bridge
 
-import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import com.chaquo.python.PyObject
+import com.stealzalut.engine.color.ColorSpace
+import com.stealzalut.engine.color.RgbSpaces
+import com.stealzalut.engine.kotlin.EditorColorInput
+import com.stealzalut.engine.kotlin.KotlinImageEngine
+import com.stealzalut.engine.model.BasicSettings
+import com.stealzalut.engine.model.CalibrationSettings
+import com.stealzalut.engine.model.ColorGradingSettings
+import com.stealzalut.engine.model.ColorMixerSettings
+import com.stealzalut.engine.model.DetailSettings
+import com.stealzalut.engine.model.Point2D
+import com.stealzalut.engine.model.Step2Params
+import com.stealzalut.engine.model.Step3Params
+import com.stealzalut.engine.model.ToneCurveSettings
+import com.stealzalut.engine.preset.Recipe
+import com.stealzalut.engine.spatial.CropSettings
+import com.stealzalut.engine.spatial.EffectsSettings
+import com.stealzalut.engine.spatial.LensBlurSettings
+import com.stealzalut.engine.spatial.LensCorrectionsSettings
+import com.stealzalut.engine.spatial.SpatialPipelineInput
+import com.stealzalut.engine.spatial.TransformSettings
+import com.stealzalut.mobile.core.AppConstants
+import com.stealzalut.mobile.core.diagnostics.suspendRunCatching
 import com.stealzalut.mobile.data.cache.LruCacheManager
+import com.stealzalut.mobile.data.engine.EngineManager
+import com.stealzalut.mobile.data.model.AnalysisPackExport
 import com.stealzalut.mobile.data.model.AutoSettingsResult
 import com.stealzalut.mobile.data.model.ColorTransferMethod
+import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.data.model.CubeExportResult
 import com.stealzalut.mobile.data.model.EditPreset
 import com.stealzalut.mobile.data.model.ImageExportResult
+import com.stealzalut.mobile.data.model.LightroomDeserializer
+import com.stealzalut.mobile.data.model.LightroomDevelopModel
+import com.stealzalut.mobile.data.model.LightroomSerializer
 import com.stealzalut.mobile.data.model.LutDomainError
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.data.model.PreviewResult
 import com.stealzalut.mobile.data.model.RecipePayload
 import com.stealzalut.mobile.data.model.Step2Model
 import com.stealzalut.mobile.data.model.Step3Model
-import com.stealzalut.mobile.data.model.AnalysisPackExport
 import com.stealzalut.mobile.data.model.ZoneDescriptor
 import com.stealzalut.mobile.data.model.ZoneInfo
 import com.stealzalut.mobile.data.model.ZoneLink
-import com.stealzalut.mobile.data.model.ZoneMatching
 import com.stealzalut.mobile.data.model.ZoneMaskResult
+import com.stealzalut.mobile.data.model.ZoneMatching
 import com.stealzalut.mobile.data.model.ZonePaletteAnalysis
 import com.stealzalut.mobile.data.model.ZoneTransferSummary
-import com.stealzalut.mobile.core.diagnostics.suspendRunCatching
-import com.stealzalut.mobile.core.AppConstants
-import com.stealzalut.mobile.core.image.ExportMemoryDecision
-import com.stealzalut.mobile.core.image.ExportMemoryGuard
-import com.stealzalut.mobile.data.model.LightroomDevelopModel
-import com.stealzalut.mobile.data.model.LightroomDeserializer
-import com.stealzalut.mobile.data.model.LightroomSerializer
-import org.json.JSONObject
+import com.stealzalut.mobile.ui.theme.ColorCardReference
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
- * Repository interfacing with Chaquopy Python backend for offline color grading.
- * Sequential execution via `pythonDispatcher` ensures strict GIL protection.
- * Image exports save directly to native Android MediaStore.
+ * Pure Kotlin Engine repository providing offline color grading, LUT export,
+ * zone analysis, preset management, and MediaStore saving.
+ * Backed by [EngineManager] ([KotlinImageEngine]).
  */
-class PythonBridgeRepository(private val context: Context) {
-
-    // Dedicated single-threaded dispatcher protecting the Python Global Interpreter Lock (GIL)
-    private val pythonDispatcher = PythonRuntime.dispatcher
+class PythonBridgeRepository(
+    private val context: Context,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
 
     val lruCacheManager: LruCacheManager = LruCacheManager(
         File(context.cacheDir, LruCacheManager.PREVIEWS_DIR_NAME)
     )
 
-    // Dedicated directory for active source/reference inputs, isolated from auto-pruned previews
     val inputsDir: File = File(context.cacheDir, "stealzalut_inputs").apply { mkdirs() }
+
+    private fun engine(): KotlinImageEngine = EngineManager.getKotlinEngine(context)
 
     fun resolveExtensionFromUri(uri: Uri): String {
         return try {
@@ -73,7 +97,13 @@ class PythonBridgeRepository(private val context: Context) {
 
             var name: String? = null
             if (uri.scheme == android.content.ContentResolver.SCHEME_CONTENT) {
-                val cursor = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                val cursor = context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )
                 cursor?.use {
                     if (it.moveToFirst()) {
                         val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
@@ -88,32 +118,26 @@ class PythonBridgeRepository(private val context: Context) {
             } else {
                 "jpg"
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             "jpg"
         }
     }
 
-    /**
-     * Resolves an Android Content Uri by caching the stream into internal storage
-     * within [inputsDir] so Python can read a POSIX path.
-     * Active input files are kept strictly isolated from the LRU previews cache.
-     */
     suspend fun cacheImageFromUri(uri: Uri, cacheFilename: String): Result<File> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             suspendRunCatching {
                 val targetFile = File(inputsDir, cacheFilename)
                 val bytesCopied = context.contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(targetFile).use { output ->
                         input.copyTo(output)
                     }
-                } ?: throw IllegalArgumentException("Impossible d'ouvrir le flux pour l'URI: $uri")
+                } ?: throw IllegalArgumentException("Unable to open stream for URI: $uri")
 
                 if (!targetFile.exists() || targetFile.length() <= 0L || bytesCopied <= 0L) {
                     targetFile.delete()
-                    throw IllegalStateException("Le fichier en cache est vide ou incomplet: $cacheFilename")
+                    throw IllegalStateException("Cached file is empty or incomplete: $cacheFilename")
                 }
 
-                // If not a LUT file, verify that it can be decoded bounds-first
                 if (!cacheFilename.endsWith(".cube", ignoreCase = true)) {
                     val ext = targetFile.extension.lowercase()
                     val isRawOrDng = ext in listOf("dng", "raw", "cr2", "nef", "arw", "orf", "rw2")
@@ -124,93 +148,82 @@ class PythonBridgeRepository(private val context: Context) {
                             if (isRawOrDng) {
                                 if (targetFile.length() < 1024L) {
                                     targetFile.delete()
-                                    throw IllegalArgumentException("Fichier RAW/DNG corrompu: $cacheFilename")
+                                    throw IllegalArgumentException("Corrupt RAW/DNG file: $cacheFilename")
                                 }
                             } else {
                                 targetFile.delete()
-                                throw IllegalArgumentException("Format d'image non reconnu ou corrompu: $cacheFilename")
+                                throw IllegalArgumentException("Unrecognized or corrupt image: $cacheFilename")
                             }
                         }
                     } catch (t: Throwable) {
                         if (!isRawOrDng) {
                             targetFile.delete()
-                            throw IllegalStateException("Échec de vérification du format d'image: ${t.localizedMessage}", t)
+                            throw IllegalStateException("Failed to verify image format: ${t.localizedMessage}", t)
                         }
                     }
                 }
-
                 targetFile
             }
         }
 
-    /**
-     * Invokes the Python bridge to compute and save a preview image (always at 100% intensity for GPU blending).
-     */
     suspend fun generatePreview(
         srcPath: String,
         refPath: String,
         method: ColorTransferMethod,
         intensity: Float = 1.0f,
-        preserveLuminance: Float = com.stealzalut.mobile.core.AppConstants.PRESERVE_LUMINANCE_DEFAULT,
-        skinProtection: Float = com.stealzalut.mobile.core.AppConstants.SKIN_PROTECTION_DEFAULT,
-        smoothSigma: Float = com.stealzalut.mobile.core.AppConstants.SMOOTH_SIGMA_DEFAULT,
-        neutralLock: Float = com.stealzalut.mobile.core.AppConstants.NEUTRAL_LOCK_DEFAULT,
-        zoneOverrides: Map<String, Int>? = null
-    ): PreviewResult = withContext(pythonDispatcher) {
+        preserveLuminance: Float = AppConstants.PRESERVE_LUMINANCE_DEFAULT,
+        skinProtection: Float = AppConstants.SKIN_PROTECTION_DEFAULT,
+        smoothSigma: Float = AppConstants.SMOOTH_SIGMA_DEFAULT,
+        neutralLock: Float = AppConstants.NEUTRAL_LOCK_DEFAULT,
+        zoneOverrides: Map<String, Int>? = null,
+        preserveVivid: Float = AppConstants.PRESERVE_VIVID_DEFAULT
+    ): PreviewResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val previewOutputFile = lruCacheManager.createPreviewFile("preview_")
-            val zoneOverridesJson = if (!zoneOverrides.isNullOrEmpty()) {
-                org.json.JSONObject(zoneOverrides).toString()
-            } else null
-            val pyResult: PyObject = bridge.callAttr(
-                "process_preview",
-                srcPath,
-                refPath,
-                method.key,
-                intensity.toDouble(),
-                previewOutputFile.absolutePath,
-                1024,
-                preserveLuminance.toDouble(),
-                skinProtection.toDouble(),
-                smoothSigma.toDouble(),
-                neutralLock.toDouble(),
-                zoneOverridesJson
+            val res = engine().export.generateStudioPreview(
+                sourcePath = srcPath,
+                referencePath = refPath,
+                outputPath = previewOutputFile.absolutePath,
+                methodKey = method.key,
+                intensity = intensity,
+                preserveLuminance = preserveLuminance,
+                skinProtection = skinProtection,
+                smoothSigma = smoothSigma,
+                neutralLock = neutralLock,
+                preserveVivid = preserveVivid,
+                maxDimension = AppConstants.PREVIEW_MAX_DIMENSION,
+                lutSize = LutSize.STANDARD.size,
+                zoneOverrides = zoneOverrides
             )
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "preview_path")?.toString()
-                    ?: previewOutputFile.absolutePath
-                val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                PreviewResult.Success(previewPath = path, executionTimeMs = timeMs)
+            if (res.success && res.outputPath != null) {
+                PreviewResult.Success(
+                    previewPath = res.outputPath!!,
+                    executionTimeMs = res.executionTimeMs.toDouble()
+                )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                PreviewResult.Error(error = domainError, customMessage = message)
+                PreviewResult.Error(
+                    error = LutDomainError.fromPythonResponse(null, res.errorMessage),
+                    customMessage = res.errorMessage
+                )
             }
         }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            PreviewResult.Error(error = domainError, customMessage = error.localizedMessage)
+            PreviewResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
         }
     }
 
-    /**
-     * Invokes the Python bridge to generate the Adobe .cube 3D LUT file.
-     */
     suspend fun exportCube(
         srcPath: String,
         refPath: String,
         lutSize: LutSize,
         method: ColorTransferMethod,
         intensity: Float,
-        preserveLuminance: Float = com.stealzalut.mobile.core.AppConstants.PRESERVE_LUMINANCE_DEFAULT,
-        skinProtection: Float = com.stealzalut.mobile.core.AppConstants.SKIN_PROTECTION_DEFAULT,
-        smoothSigma: Float = com.stealzalut.mobile.core.AppConstants.SMOOTH_SIGMA_DEFAULT,
-        neutralLock: Float = com.stealzalut.mobile.core.AppConstants.NEUTRAL_LOCK_DEFAULT,
+        preserveLuminance: Float = AppConstants.PRESERVE_LUMINANCE_DEFAULT,
+        skinProtection: Float = AppConstants.SKIN_PROTECTION_DEFAULT,
+        smoothSigma: Float = AppConstants.SMOOTH_SIGMA_DEFAULT,
+        neutralLock: Float = AppConstants.NEUTRAL_LOCK_DEFAULT,
         exposure: Float = 0.0f,
         contrast: Float = 0.0f,
         highlights: Float = 0.0f,
@@ -219,74 +232,65 @@ class PythonBridgeRepository(private val context: Context) {
         blacks: Float = 0.0f,
         vibrance: Float = 0.0f,
         saturation: Float = 0.0f,
-        zoneOverrides: Map<String, Int>? = null
-    ): CubeExportResult = withContext(pythonDispatcher) {
+        zoneOverrides: Map<String, Int>? = null,
+        preserveVivid: Float = AppConstants.PRESERVE_VIVID_DEFAULT,
+        colorSpaceKey: String = RgbSpaces.SRGB.key
+    ): CubeExportResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val outputDir = File(context.cacheDir, "shared_luts").apply { mkdirs() }
-            outputDir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.delete() }
+            outputDir.listFiles()?.forEach {
+                if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.delete()
+            }
             val timestamp = System.currentTimeMillis()
-            val uniqueTag = java.util.UUID.randomUUID().toString().take(8)
+            val uniqueTag = UUID.randomUUID().toString().take(8)
             val cubeFile = File(outputDir, "StealZaLUT_${timestamp}_${uniqueTag}_${lutSize.size}.cube")
 
-            val zoneOverridesJson = if (!zoneOverrides.isNullOrEmpty()) {
-                org.json.JSONObject(zoneOverrides).toString()
-            } else null
-            val pyResult: PyObject = bridge.callAttr(
-                "export_cube_file",
-                srcPath,
-                refPath,
-                cubeFile.absolutePath,
-                lutSize.size,
-                method.key,
-                intensity.toDouble(),
-                preserveLuminance.toDouble(),
-                skinProtection.toDouble(),
-                smoothSigma.toDouble(),
-                neutralLock.toDouble(),
-                exposure.toDouble(),
-                contrast.toDouble(),
-                highlights.toDouble(),
-                shadows.toDouble(),
-                whites.toDouble(),
-                blacks.toDouble(),
-                vibrance.toDouble(),
-                saturation.toDouble(),
-                zoneOverridesJson
+            val res = engine().export.exportStudioCube(
+                sourcePath = srcPath,
+                referencePath = refPath,
+                outputPath = cubeFile.absolutePath,
+                methodKey = method.key,
+                lutSize = lutSize.size,
+                intensity = intensity,
+                preserveLuminance = preserveLuminance,
+                skinProtection = skinProtection,
+                smoothSigma = smoothSigma,
+                neutralLock = neutralLock,
+                preserveVivid = preserveVivid,
+                step3 = Step3Params(
+                    exposure = exposure,
+                    contrast = contrast,
+                    highlights = highlights,
+                    shadows = shadows,
+                    whites = whites,
+                    blacks = blacks,
+                    vibrance = vibrance,
+                    saturation = saturation
+                ),
+                zoneOverrides = zoneOverrides,
+                colorSpaceKey = colorSpaceKey
             )
 
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "lut_path")?.toString()
-                    ?: pyResult.callAttr("get", "cube_path")?.toString()
-                    ?: cubeFile.absolutePath
-                val target = File(path)
-                if (!target.exists() || !target.isFile || target.length() <= 0L) {
-                    android.util.Log.e("PythonBridgeRepository", "Python reported success but generated cube file is missing or empty: $path")
-                    val domainError = LutDomainError.ExportIoError("Fichier .cube généré introuvable ou vide sur le stockage interne")
-                    CubeExportResult.Error(error = domainError, customMessage = "Fichier .cube généré introuvable ou vide sur le stockage interne")
-                } else {
-                    val size = pyResult.callAttr("get", "lut_size")?.toInt() ?: lutSize.size
-                    val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                    CubeExportResult.Success(cubePath = target.canonicalPath, lutSize = size, executionTimeMs = timeMs)
-                }
+            if (res.success && cubeFile.isFile && cubeFile.length() > 0L) {
+                CubeExportResult.Success(
+                    cubePath = cubeFile.canonicalPath,
+                    lutSize = lutSize.size,
+                    executionTimeMs = res.executionTimeMs.toDouble()
+                )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                CubeExportResult.Error(error = domainError, customMessage = message)
+                CubeExportResult.Error(
+                    error = LutDomainError.ExportIoError(res.errorMessage ?: "Empty .cube export"),
+                    customMessage = res.errorMessage
+                )
             }
         }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            CubeExportResult.Error(error = domainError, customMessage = error.localizedMessage)
+            CubeExportResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
         }
     }
 
-    /**
-     * Directly exports the graded image in high resolution.
-     */
     suspend fun exportGradedImage(
         srcPath: String,
         refPath: String,
@@ -295,10 +299,10 @@ class PythonBridgeRepository(private val context: Context) {
         maxExportDim: Int = 2048,
         format: String = "JPEG",
         quality: Int = 95,
-        preserveLuminance: Float = com.stealzalut.mobile.core.AppConstants.PRESERVE_LUMINANCE_DEFAULT,
-        skinProtection: Float = com.stealzalut.mobile.core.AppConstants.SKIN_PROTECTION_DEFAULT,
-        smoothSigma: Float = com.stealzalut.mobile.core.AppConstants.SMOOTH_SIGMA_DEFAULT,
-        neutralLock: Float = com.stealzalut.mobile.core.AppConstants.NEUTRAL_LOCK_DEFAULT,
+        preserveLuminance: Float = AppConstants.PRESERVE_LUMINANCE_DEFAULT,
+        skinProtection: Float = AppConstants.SKIN_PROTECTION_DEFAULT,
+        smoothSigma: Float = AppConstants.SMOOTH_SIGMA_DEFAULT,
+        neutralLock: Float = AppConstants.NEUTRAL_LOCK_DEFAULT,
         lutSize: LutSize = LutSize.STANDARD,
         exposure: Float = 0.0f,
         contrast: Float = 0.0f,
@@ -308,111 +312,30 @@ class PythonBridgeRepository(private val context: Context) {
         blacks: Float = 0.0f,
         vibrance: Float = 0.0f,
         saturation: Float = 0.0f,
-        zoneOverrides: Map<String, Int>? = null
-    ): ImageExportResult = withContext(pythonDispatcher) {
-        val memoryDecision = resolveExportMemory(srcPath, maxExportDim)
-            ?: return@withContext ImageExportResult.Error(LutDomainError.OutOfMemoryError)
+        zoneOverrides: Map<String, Int>? = null,
+        preserveVivid: Float = AppConstants.PRESERVE_VIVID_DEFAULT
+    ): ImageExportResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val ext = if (format.equals("PNG", ignoreCase = true)) "png" else "jpg"
             val outputDir = File(context.cacheDir, "exports_temp").apply { mkdirs() }
-            val timestamp = System.currentTimeMillis()
-            val imageFile = File(outputDir, "StealZaLUT_Graded_${timestamp}.$ext")
+            val imageFile = File(outputDir, "StealZaLUT_Graded_${System.currentTimeMillis()}.$ext")
 
-            val zoneOverridesJson = if (!zoneOverrides.isNullOrEmpty()) {
-                org.json.JSONObject(zoneOverrides).toString()
-            } else null
-            val pyResult: PyObject = bridge.callAttr(
-                "export_graded_image",
-                srcPath,
-                refPath,
-                imageFile.absolutePath,
-                method.key,
-                intensity.toDouble(),
-                memoryDecision.maxDimension,
-                quality,
-                preserveLuminance.toDouble(),
-                skinProtection.toDouble(),
-                smoothSigma.toDouble(),
-                neutralLock.toDouble(),
-                lutSize.size,
-                exposure.toDouble(),
-                contrast.toDouble(),
-                highlights.toDouble(),
-                shadows.toDouble(),
-                whites.toDouble(),
-                blacks.toDouble(),
-                vibrance.toDouble(),
-                saturation.toDouble(),
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                null,
-                null,
-                memoryDecision.wasReducedForMemory,
-                zoneOverridesJson
-            )
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "image_path")?.toString()
-                    ?: imageFile.absolutePath
-                val w = pyResult.callAttr("get", "width")?.toInt() ?: 0
-                val h = pyResult.callAttr("get", "height")?.toInt() ?: 0
-                val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                ImageExportResult.Success(
-                    imagePath = path,
-                    width = w,
-                    height = h,
-                    executionTimeMs = timeMs,
-                    wasReducedForMemory = memoryDecision.wasReducedForMemory
-                )
-            } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                ImageExportResult.Error(error = domainError, customMessage = message)
-            }
-        }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            ImageExportResult.Error(error = domainError, customMessage = error.localizedMessage)
-        }
-    }
-
-    
-    
-    
-    /**
-     * Computes LightCraft auto exposure and tone settings for an image.
-     */
-    suspend fun computeAutoSettings(imagePath: String): AutoSettingsResult = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
-            val pyResult: PyObject = bridge.callAttr("compute_auto_settings", imagePath)
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val exposure = pyResult.callAttr("get", "exposure")?.toDouble()?.toFloat() ?: 0.0f
-                val contrast = pyResult.callAttr("get", "contrast")?.toDouble()?.toFloat() ?: 68.0f
-                val highlights = pyResult.callAttr("get", "highlights")?.toDouble()?.toFloat() ?: -66.0f
-                val shadows = pyResult.callAttr("get", "shadows")?.toDouble()?.toFloat() ?: 52.0f
-                val whites = pyResult.callAttr("get", "whites")?.toDouble()?.toFloat() ?: 0.0f
-                val blacks = pyResult.callAttr("get", "blacks")?.toDouble()?.toFloat() ?: 0.0f
-                val vibrance = pyResult.callAttr("get", "vibrance")?.toDouble()?.toFloat() ?: 30.0f
-                val saturation = pyResult.callAttr("get", "saturation")?.toDouble()?.toFloat() ?: 0.0f
-                val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                AutoSettingsResult.Success(
+            val res = engine().export.exportStudioGradedImage(
+                sourcePath = srcPath,
+                referencePath = refPath,
+                outputPath = imageFile.absolutePath,
+                methodKey = method.key,
+                intensity = intensity,
+                maxExportDim = maxExportDim,
+                format = format,
+                quality = quality,
+                preserveLuminance = preserveLuminance,
+                skinProtection = skinProtection,
+                smoothSigma = smoothSigma,
+                neutralLock = neutralLock,
+                preserveVivid = preserveVivid,
+                lutSize = lutSize.size,
+                step3 = Step3Params(
                     exposure = exposure,
                     contrast = contrast,
                     highlights = highlights,
@@ -420,411 +343,296 @@ class PythonBridgeRepository(private val context: Context) {
                     whites = whites,
                     blacks = blacks,
                     vibrance = vibrance,
-                    saturation = saturation,
-                    executionTimeMs = timeMs
+                    saturation = saturation
+                ),
+                zoneOverrides = zoneOverrides
+            )
+
+            if (res.success) {
+                ImageExportResult.Success(
+                    imagePath = res.outputPath ?: imageFile.absolutePath,
+                    width = res.width,
+                    height = res.height,
+                    executionTimeMs = res.executionTimeMs.toDouble(),
+                    wasReducedForMemory = res.wasReducedForMemory
                 )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                AutoSettingsResult.Error(error = domainError, customMessage = message)
-            }
-        }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            AutoSettingsResult.Error(error = domainError, customMessage = error.localizedMessage)
-        }
-    }
-
-    /**
-     * Extracts dominant colors from an image path as hex strings.
-     */
-    suspend fun extractPalette(imagePath: String, numColors: Int = 6): List<String> =
-        withContext(pythonDispatcher) {
-            suspendRunCatching {
-                val py = PythonRuntime.ensureStarted(context)
-                val bridge = py.getModule("stealzalut.bridge")
-                val pyResult = bridge.callAttr("extract_palette", imagePath, numColors)
-                val status = pyResult.callAttr("get", "status")?.toString()
-                if (status == "success") {
-                    val listPy = pyResult.callAttr("get", "palette")
-                    val result = mutableListOf<String>()
-                    if (listPy != null) {
-                        val count = listPy.callAttr("__len__")?.toInt() ?: 0
-                        for (i in 0 until count) {
-                            listPy.callAttr("__getitem__", i)?.toString()?.let { result.add(it) }
-                        }
-                    }
-                    result
-                } else {
-                    emptyList()
-                }
-            }.getOrDefault(emptyList())
-        }
-
-    /**
-     * Analyze a source image into JSON-friendly zone descriptors using the desktop-aligned
-     * zone engine, without relying on any GPU or extra native dependencies.
-     */
-    suspend fun analyzeZonePalette(
-        imagePath: String,
-        zoneCount: Int = 8
-    ): Result<ZonePaletteAnalysis> = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr("analyze_zone_palette_bridge", imagePath, zoneCount)
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "Zone analysis failed"
-                throw IllegalStateException(message)
-            }
-
-            fun floatList(value: PyObject): List<Float> =
-                value.asList().map { item -> item.toFloat() }
-
-            val zoneList = pyResult.callAttr("get", "zones").asList()
-            val zones = zoneList.map { zoneObj ->
-                val mean = floatList(zoneObj.callAttr("get", "mean"))
-                val centroid = floatList(zoneObj.callAttr("get", "centroid_xy"))
-                val bbox = floatList(zoneObj.callAttr("get", "bbox"))
-                ZoneDescriptor(
-                    id = zoneObj.callAttr("get", "id")?.toInt() ?: 0,
-                    area = zoneObj.callAttr("get", "area")?.toFloat() ?: 0f,
-                    lRank = zoneObj.callAttr("get", "l_rank")?.toFloat() ?: 0f,
-                    mean = mean,
-                    hex = zoneObj.callAttr("get", "hex")?.toString() ?: "#000000",
-                    centroidXY = centroid,
-                    bbox = bbox
+                ImageExportResult.Error(
+                    error = LutDomainError.fromPythonResponse(null, res.errorMessage),
+                    customMessage = res.errorMessage
                 )
             }
-
-            val labelsShape = (pyResult.callAttr("get", "labels_shape").asList() ?: emptyList())
-                .map { item -> item.toInt() }
-
-            ZonePaletteAnalysis(
-                zoneCount = pyResult.callAttr("get", "zone_count")?.toInt() ?: zones.size,
-                zones = zones,
-                labelsShape = labelsShape
+        }.getOrElse { error ->
+            ImageExportResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
             )
         }
     }
 
-    /**
-     * Compute source/reference zone matching using the Sinkhorn assignment logic exposed by the
-     * desktop-aligned Python zone engine.
-     */
+    suspend fun computeAutoSettings(imagePath: String): AutoSettingsResult = withContext(computeDispatcher) {
+        suspendRunCatching {
+            val (basic, timeMs) = engine().export.computeAutoSettings(imagePath)
+            AutoSettingsResult.Success(
+                exposure = basic.exposure,
+                contrast = basic.contrast,
+                highlights = basic.highlights,
+                shadows = basic.shadows,
+                whites = basic.whites,
+                blacks = basic.blacks,
+                vibrance = basic.vibrance,
+                saturation = basic.saturation,
+                executionTimeMs = timeMs.toDouble()
+            )
+        }.getOrElse { error ->
+            AutoSettingsResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
+        }
+    }
+
+    suspend fun extractPalette(imagePath: String, numColors: Int = 6): List<String> =
+        withContext(computeDispatcher) {
+            suspendRunCatching {
+                engine().export.extractPalette(imagePath, numColors)
+            }.getOrDefault(emptyList())
+        }
+
+    suspend fun analyzeZonePalette(
+        imagePath: String,
+        zoneCount: Int = 8
+    ): Result<ZonePaletteAnalysis> = withContext(computeDispatcher) {
+        suspendRunCatching {
+            val pal = engine().export.analyzeZonesFromPath(imagePath, zoneCount)
+            val zones = pal.zones.map { z ->
+                ZoneDescriptor(
+                    id = z.id,
+                    area = z.area,
+                    lRank = z.lRank,
+                    mean = z.mean.toList(),
+                    hex = z.hex,
+                    centroidXY = listOf(z.centroidXy.first, z.centroidXy.second),
+                    bbox = z.bbox.toList()
+                )
+            }
+            ZonePaletteAnalysis(
+                zoneCount = zones.size,
+                zones = zones,
+                labelsShape = listOf(pal.height, pal.width)
+            )
+        }
+    }
+
     suspend fun matchZonePalette(
         sourcePath: String,
         referencePath: String,
         zoneCount: Int = 8
-    ): Result<ZoneMatching> = withContext(pythonDispatcher) {
+    ): Result<ZoneMatching> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr("match_zone_palette_bridge", sourcePath, referencePath, zoneCount)
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "Zone matching failed"
-                throw IllegalStateException(message)
+            val match = engine().export.matchZonesFromPaths(sourcePath, referencePath, zoneCount)
+            val mapped = match.entries.associate { (srcId, targets) ->
+                srcId.toString() to targets.entries.associate { (refId, w) -> refId.toString() to w }
             }
-
-            val matchingPy = pyResult.callAttr("get", "matching_entries")
-            val matching = mutableMapOf<String, Map<String, Float>>()
-            val sourceCount = matchingPy.callAttr("__len__")?.toInt() ?: 0
-            for (i in 0 until sourceCount) {
-                val sourceEntry = matchingPy.callAttr("__getitem__", i)
-                val sourceKey = sourceEntry.callAttr("get", "source_zone")?.toString() ?: "0"
-                val targetEntriesPy = sourceEntry.callAttr("get", "targets")
-                val targetMap = mutableMapOf<String, Float>()
-                val targetCount = targetEntriesPy.callAttr("__len__")?.toInt() ?: 0
-                for (j in 0 until targetCount) {
-                    val targetEntry = targetEntriesPy.callAttr("__getitem__", j)
-                    val targetKey = targetEntry.callAttr("get", "target_zone")?.toString() ?: "0"
-                    val targetValue = targetEntry.callAttr("get", "weight")?.toFloat() ?: 0f
-                    targetMap[targetKey] = targetValue
-                }
-                matching[sourceKey] = targetMap
-            }
-            ZoneMatching(matching = matching)
+            ZoneMatching(matching = mapped)
         }
     }
 
-    /**
-     * Fit a zone-aware transfer model and summarize its source/reference correspondence.
-     *
-     * @param userOverrides Optional map of source-zone-id → reference-zone-id overrides.
-     *   These are encoded as JSON and forwarded to Python so the returned
-     *   [ZoneTransferSummary.correspondence] reflects the user's rewiring.
-     */
     suspend fun fitZoneTransfer(
         sourcePath: String,
         referencePath: String,
         zoneCount: Int = 8,
         userOverrides: Map<String, Int> = emptyMap()
-    ): Result<ZoneTransferSummary> = withContext(pythonDispatcher) {
+    ): Result<ZoneTransferSummary> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
-            val overridesJson: String? = if (userOverrides.isEmpty()) null
-            else org.json.JSONObject(userOverrides.mapValues { it.value }).toString()
-
-            val pyResult = bridge.callAttr(
-                "fit_zone_transfer_bridge",
-                sourcePath,
-                referencePath,
-                zoneCount,
-                overridesJson
+            val model = engine().export.fitZoneTransferFromPaths(
+                sourcePath = sourcePath,
+                referencePath = referencePath,
+                zoneCount = zoneCount,
+                userOverrides = userOverrides.ifEmpty { null }
             )
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "Zone transfer fit failed"
-                throw IllegalStateException(message)
+            val sourceZones = model.source.zones.map { z ->
+                ZoneInfo(
+                    id = z.id,
+                    hex = z.hex,
+                    area = z.area,
+                    lRank = z.lRank,
+                    meanOklab = z.mean.toList(),
+                    name = describeZoneName(z.mean),
+                    pixelPercentage = z.area * 100f,
+                    dominantHue = describeHue(z.mean),
+                    describeZone = "${describeZoneName(z.mean)} (${(z.area * 100f).roundToInt()}%)"
+                )
             }
+            val referenceZones = model.reference.zones.map { z ->
+                ZoneInfo(
+                    id = z.id,
+                    hex = z.hex,
+                    area = z.area,
+                    lRank = z.lRank,
+                    meanOklab = z.mean.toList(),
+                    name = describeZoneName(z.mean),
+                    pixelPercentage = z.area * 100f,
+                    dominantHue = describeHue(z.mean),
+                    describeZone = "${describeZoneName(z.mean)} (${(z.area * 100f).roundToInt()}%)"
+                )
+            }
+            val refZoneMap = model.reference.zones.associateBy { it.id }
+            val srcZoneMap = model.source.zones.associateBy { it.id }
 
-            // ── Parse correspondence links ──────────────────────────────────
-            val correspondencePy = pyResult.callAttr("get", "correspondence")
-            val correspondenceCount = correspondencePy.callAttr("__len__")?.toInt() ?: 0
-            val correspondence = mutableListOf<ZoneLink>()
-            for (i in 0 until correspondenceCount) {
-                val linkPy = correspondencePy.callAttr("__getitem__", i)
-                val targetsPy = linkPy.callAttr("get", "target_entries")
-                val targets = mutableMapOf<String, Float>()
-                val targetCount = targetsPy.callAttr("__len__")?.toInt() ?: 0
-                for (j in 0 until targetCount) {
-                    val targetEntry = targetsPy.callAttr("__getitem__", j)
-                    val targetKey = targetEntry.callAttr("get", "target_zone")?.toString() ?: "0"
-                    val targetValue = targetEntry.callAttr("get", "weight")?.toFloat() ?: 0f
-                    targets[targetKey] = targetValue
-                }
-                correspondence.add(
-                    ZoneLink(
-                        sourceZone = linkPy.callAttr("get", "source_zone")?.toInt() ?: 0,
-                        targets = targets,
-                        strength = linkPy.callAttr("get", "strength")?.toFloat() ?: 0f,
-                        locked = linkPy.callAttr("get", "locked")?.toBoolean() ?: false,
-                        origin = linkPy.callAttr("get", "origin")?.toString() ?: "auto",
-                        isOverridden = linkPy.callAttr("get", "is_overridden")?.toBoolean() ?: false,
-                        primaryTarget = linkPy.callAttr("get", "primary_target")?.toInt() ?: -1,
-                        similarity = linkPy.callAttr("get", "similarity")?.toFloat() ?: 1.0f,
-                        describeChange = linkPy.callAttr("get", "describe_change")?.toString() ?: ""
-                    )
+            val links = model.table.links.map { link ->
+                val primaryTarget = link.targets.maxByOrNull { it.value }?.key ?: -1
+                val srcZ = srcZoneMap[link.sourceZone]
+                val refZ = refZoneMap[primaryTarget]
+                val dist = if (srcZ != null && refZ != null) {
+                    val dl = srcZ.mean[0] - refZ.mean[0]
+                    val da = srcZ.mean[1] - refZ.mean[1]
+                    val db = srcZ.mean[2] - refZ.mean[2]
+                    sqrt(dl * dl + da * da + db * db)
+                } else 0f
+                val similarity = (1f - dist).coerceIn(0f, 1f)
+                val isOverridden = userOverrides.containsKey(link.sourceZone.toString()) || link.origin == "user"
+                ZoneLink(
+                    sourceZone = link.sourceZone,
+                    targets = link.targets.mapKeys { it.key.toString() },
+                    strength = link.strength,
+                    locked = link.locked,
+                    origin = link.origin,
+                    isOverridden = isOverridden,
+                    primaryTarget = primaryTarget,
+                    similarity = similarity,
+                    describeChange = if (refZ != null) "${describeZoneName(srcZ?.mean)} -> ${describeZoneName(refZ.mean)}" else ""
                 )
             }
 
-            // ── Parse zone descriptors (source & reference) ─────────────────
-            fun parseZoneInfoList(key: String): List<ZoneInfo> {
-                val listPy = pyResult.callAttr("get", key) ?: return emptyList()
-                val count = listPy.callAttr("__len__")?.toInt() ?: 0
-                return buildList {
-                    for (i in 0 until count) {
-                        val z = listPy.callAttr("__getitem__", i)
-                        val oklabPy = z.callAttr("get", "mean_oklab")
-                        val oklab = buildList<Float> {
-                            val sz = oklabPy.callAttr("__len__")?.toInt() ?: 0
-                            for (k in 0 until sz) add(oklabPy.callAttr("__getitem__", k)?.toFloat() ?: 0f)
-                        }
-                        add(ZoneInfo(
-                            id = z.callAttr("get", "id")?.toInt() ?: 0,
-                            hex = z.callAttr("get", "hex")?.toString() ?: "#000000",
-                            area = z.callAttr("get", "area")?.toFloat() ?: 0f,
-                            lRank = z.callAttr("get", "l_rank")?.toFloat() ?: 0f,
-                            meanOklab = oklab,
-                            name = z.callAttr("get", "name")?.toString() ?: "",
-                            pixelPercentage = z.callAttr("get", "pixel_percentage")?.toFloat() ?: ((z.callAttr("get", "area")?.toFloat() ?: 0f) * 100f),
-                            dominantHue = z.callAttr("get", "dominant_hue")?.toString() ?: "",
-                            describeZone = z.callAttr("get", "describe_zone")?.toString() ?: ""
-                        ))
-                    }
-                }
-            }
-
-            // ── Parse user_overrides echo ───────────────────────────────────
-            val parsedOverrides = mutableMapOf<String, Int>()
-            val overridesPy = pyResult.callAttr("get", "user_overrides")
-            if (overridesPy != null) {
-                try {
-                    val keysPy = overridesPy.callAttr("keys")
-                    val keysCount = keysPy.callAttr("__len__")?.toInt() ?: 0
-                    for (i in 0 until keysCount) {
-                        val k = keysPy.callAttr("__getitem__", i)?.toString() ?: continue
-                        val v = overridesPy.callAttr("__getitem__", k)?.toInt() ?: continue
-                        parsedOverrides[k] = v
-                    }
-                } catch (_: Exception) {}
-            }
-
             ZoneTransferSummary(
-                sourceZoneIds = pyResult.callAttr("get", "source_zone_ids").let {
-                    val size = it.callAttr("__len__")?.toInt() ?: 0
-                    buildList { for (i in 0 until size) add(it.callAttr("__getitem__", i)?.toInt() ?: 0) }
-                },
-                referenceZoneIds = pyResult.callAttr("get", "reference_zone_ids").let {
-                    val size = it.callAttr("__len__")?.toInt() ?: 0
-                    buildList { for (i in 0 until size) add(it.callAttr("__getitem__", i)?.toInt() ?: 0) }
-                },
-                analysisId = pyResult.callAttr("get", "analysis_id")?.toString() ?: "",
-                method = pyResult.callAttr("get", "method")?.toString() ?: "zones",
-                correspondence = correspondence,
-                sourceZones = parseZoneInfoList("source_zones"),
-                referenceZones = parseZoneInfoList("reference_zones"),
-                userOverrides = parsedOverrides
+                sourceZoneIds = model.source.ids,
+                referenceZoneIds = model.reference.ids,
+                analysisId = model.analysisId,
+                method = "zones",
+                correspondence = links,
+                sourceZones = sourceZones,
+                referenceZones = referenceZones,
+                userOverrides = userOverrides
             )
         }
     }
 
-    /**
-     * Generate a soft zone-membership mask for the given zone index.
-     *
-     * @param mode "bw" for greyscale or "color" for darkened image + zone colour overlay.
-     */
     suspend fun getZoneMask(
         imagePath: String,
         zoneIndex: Int,
         zoneCount: Int = 8,
         outputMaskPath: String = "",
         mode: String = "bw"
-    ): Result<ZoneMaskResult> = withContext(pythonDispatcher) {
+    ): Result<ZoneMaskResult> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr(
-                "get_zone_mask_bridge",
-                imagePath,
-                zoneIndex,
-                zoneCount,
-                outputMaskPath,
-                mode
-            )
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "Zone mask generation failed"
-                throw IllegalStateException(message)
+            val targetPath = outputMaskPath.ifBlank {
+                lruCacheManager.createPreviewFile("zone_mask_${zoneIndex}_").absolutePath.replace(".jpg", ".png")
             }
+            val res = engine().export.generateZoneMaskImage(imagePath, zoneIndex, zoneCount, targetPath, mode)
             ZoneMaskResult(
-                maskPath = pyResult.callAttr("get", "mask_path")?.toString() ?: "",
-                zoneId = pyResult.callAttr("get", "zone_id")?.toInt() ?: zoneIndex,
-                zoneIndex = zoneIndex,
-                mode = mode,
-                area = pyResult.callAttr("get", "area")?.toFloat() ?: 0f,
-                hex = pyResult.callAttr("get", "hex")?.toString() ?: "#000000"
+                maskPath = res.maskPath,
+                zoneId = res.zoneId,
+                zoneIndex = res.zoneIndex,
+                mode = res.mode,
+                area = res.area,
+                hex = res.hex
             )
         }
     }
 
-    /**
-     * Parse AI-produced recipe text or raw JSON into a normalized, structured payload.
-     */
-    suspend fun parseRecipeBridge(recipeText: String): Result<RecipePayload> = withContext(pythonDispatcher) {
+    suspend fun parseRecipeBridge(recipeText: String): Result<RecipePayload> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr("parse_recipe_bridge", recipeText)
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "Recipe parsing failed"
-                throw IllegalStateException(message)
-            }
-
-            val recipeMapPy = pyResult.callAttr("get", "recipe")
-            val recipeMap = mutableMapOf<String, Any>()
-            val keysPy = recipeMapPy.callAttr("keys")
-            val keyCount = keysPy.callAttr("__len__")?.toInt() ?: 0
-            for (i in 0 until keyCount) {
-                val key = keysPy.callAttr("__getitem__", i)?.toString() ?: continue
-                val value = recipeMapPy.callAttr("__getitem__", key)
-                recipeMap[key] = value.toString()
-            }
-
+            val recipe = Recipe.parse(recipeText)
+            val map = recipe.toMap().filterValues { it != null }.mapValues { it.value!! }
             RecipePayload(
-                analysisId = pyResult.callAttr("get", "analysis_id")?.toString(),
-                mode = pyResult.callAttr("get", "mode")?.toString(),
-                zoneCount = pyResult.callAttr("get", "zone_count")?.toInt(),
-                recipe = recipeMap,
-                json = pyResult.callAttr("get", "json")?.toString() ?: ""
+                analysisId = recipe.analysisId,
+                mode = recipe.mode,
+                zoneCount = recipe.zoneCount,
+                recipe = map,
+                json = Recipe.dump(recipe)
             )
         }
     }
 
-    /**
-     * Build the lightweight AI analysis pack for a source/reference pair and return the folder path.
-     */
     suspend fun writeAiPack(
         sourcePath: String,
         referencePath: String,
         outputDir: String,
         packName: String = "demo",
         zoneCount: Int = 8
-    ): Result<AnalysisPackExport> = withContext(pythonDispatcher) {
+    ): Result<AnalysisPackExport> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr("write_ai_pack_bridge", sourcePath, referencePath, outputDir, packName, zoneCount)
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") {
-                val message = pyResult.callAttr("get", "message")?.toString() ?: "AI pack export failed"
-                throw IllegalStateException(message)
-            }
-
-            val filesPy = pyResult.callAttr("get", "files")
-            val files = mutableListOf<String>()
-            val fileCount = filesPy.callAttr("__len__")?.toInt() ?: 0
-            for (i in 0 until fileCount) {
-                files.add(filesPy.callAttr("__getitem__", i)?.toString() ?: "")
-            }
-
+            val pack = engine().export.writeAiPackFiles(sourcePath, referencePath, outputDir, packName, zoneCount)
             AnalysisPackExport(
-                packDir = pyResult.callAttr("get", "pack_dir")?.toString() ?: outputDir,
-                packName = pyResult.callAttr("get", "pack_name")?.toString() ?: packName,
-                analysisId = pyResult.callAttr("get", "analysis_id")?.toString() ?: "",
-                files = files,
-                prompt = pyResult.callAttr("get", "prompt")?.toString() ?: ""
+                packDir = pack.packDir,
+                packName = pack.packName,
+                analysisId = pack.analysisId,
+                files = pack.files,
+                prompt = pack.prompt
             )
         }
     }
 
-    /**
-     * Generates a visual calibration color card showcasing how the reference style
-     * transforms highlights, grayscale ramp, midtones, skin tones, and gamut primaries.
-     */
     suspend fun generateColorCard(
         refPath: String,
         outputCardPath: String,
         method: ColorTransferMethod = ColorTransferMethod.HM_MKL_HM,
         intensity: Float = 1.0f
-    ): Result<String> = withContext(pythonDispatcher) {
+    ): Result<String> = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult = bridge.callAttr(
-                "generate_color_card",
-                refPath,
-                outputCardPath,
-                method.key,
-                intensity.toDouble()
-            )
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                pyResult.callAttr("get", "card_path")?.toString() ?: outputCardPath
-            } else {
-                val msg = pyResult.callAttr("get", "message")?.toString() ?: "Erreur génération mire"
-                throw IllegalStateException(msg)
+            val patches = ColorCardReference.ColorCheckerPatches + ColorCardReference.NeutralRamp
+            val cols = 6
+            val rows = 3
+            val cellSize = 64
+            val w = cols * cellSize
+            val h = rows * cellSize
+            val cardBytes = ByteArray(w * h * 3)
+            for (py in 0 until h) {
+                val rIdx = py / cellSize
+                for (px in 0 until w) {
+                    val cIdx = px / cellSize
+                    val pIdx = (rIdx * cols + cIdx).coerceAtMost(patches.size - 1)
+                    val color = patches[pIdx]
+                    val idx = (py * w + px) * 3
+                    cardBytes[idx] = (color.red * 255f).roundToInt().coerceIn(0, 255).toByte()
+                    cardBytes[idx + 1] = (color.green * 255f).roundToInt().coerceIn(0, 255).toByte()
+                    cardBytes[idx + 2] = (color.blue * 255f).roundToInt().coerceIn(0, 255).toByte()
+                }
             }
+            val srcCardFile = File(context.cacheDir, "stealzalut_previews/colorcard_src.png").apply {
+                parentFile?.mkdirs()
+            }
+            val io = com.stealzalut.mobile.data.engine.AndroidImageIoAdapter(context)
+            io.encodeRgb(cardBytes, w, h, srcCardFile.absolutePath, format = "PNG", quality = 100)
+            val res = engine().export.generateStudioPreview(
+                sourcePath = srcCardFile.absolutePath,
+                referencePath = refPath,
+                outputPath = outputCardPath,
+                methodKey = method.key,
+                intensity = intensity,
+                preserveLuminance = 0f,
+                skinProtection = 0f,
+                smoothSigma = 0f,
+                neutralLock = 0f,
+                preserveVivid = 0f,
+                maxDimension = w,
+                lutSize = 17
+            )
+            if (!res.success) throw IllegalStateException(res.errorMessage ?: "Color card generation failed")
+            res.outputPath ?: outputCardPath
         }
     }
 
-    /**
-     * Saves an image directly into the Android native MediaStore gallery (Pictures/StealZaLUT).
-     */
     suspend fun saveImageToMediaStore(
         imagePath: String,
         displayName: String = "StealZaLUT_${System.currentTimeMillis()}.jpg",
         mimeType: String = "image/jpeg"
-    ): Result<Uri> = withContext(Dispatchers.IO) {
+    ): Result<Uri> = withContext(ioDispatcher) {
         suspendRunCatching {
             val sourceFile = File(imagePath)
             if (!sourceFile.exists()) {
-                throw IllegalStateException("Fichier source introuvable: $imagePath")
+                throw IllegalStateException("Source file not found: $imagePath")
             }
 
             val values = ContentValues().apply {
@@ -838,30 +646,23 @@ class PythonBridgeRepository(private val context: Context) {
 
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Impossible d'insérer dans MediaStore")
+                ?: throw IllegalStateException("Unable to insert into MediaStore")
 
             resolver.openOutputStream(uri)?.use { output ->
                 FileInputStream(sourceFile).use { input ->
                     input.copyTo(output)
                 }
-            } ?: throw IllegalStateException("Impossible d'écrire dans MediaStore URI: $uri")
+            } ?: throw IllegalStateException("Unable to open MediaStore URI: $uri")
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 values.clear()
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
             }
-
             uri
         }
     }
 
-    
-    
-    
-    /**
-     * Generates a preview for the Standalone Photo Editor (Single photo, no reference image).
-     */
     suspend fun generateEditorPreview(
         srcPath: String,
         lutSize: LutSize = LutSize.STANDARD,
@@ -884,62 +685,59 @@ class PythonBridgeRepository(private val context: Context) {
         grain: Float = 0.0f,
         customLutPath: String? = null,
         lightroomParams: LightroomDevelopModel? = null,
-        cropRegion: com.stealzalut.mobile.data.model.CropRegion? = null
-    ): PreviewResult = withContext(pythonDispatcher) {
+        cropRegion: CropRegion? = null
+    ): PreviewResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val previewOutputFile = lruCacheManager.createPreviewFile("editor_preview_")
-            val pyResult: PyObject = bridge.callAttr(
-                "process_editor_preview",
-                srcPath,
-                previewOutputFile.absolutePath,
-                1024,
-                lutSize.size,
-                intensity.toDouble(),
-                lumaLock.toDouble(),
-                neutralAxisLock.toDouble(),
-                skinToneLock.toDouble(),
-                extremesRolloff.toDouble(),
-                spatial3d.toDouble(),
-                exposure.toDouble(),
-                contrast.toDouble(),
-                highlights.toDouble(),
-                shadows.toDouble(),
-                temperature.toDouble(),
-                tint.toDouble(),
-                vibrance.toDouble(),
-                saturation.toDouble(),
-                clarity.toDouble(),
-                sharpen.toDouble(),
-                grain.toDouble(),
-                customLutPath,
-                if (lightroomParams != null || (cropRegion != null && cropRegion.hasCrop)) {
-                    LightroomSerializer.toJson(lightroomParams ?: LightroomDevelopModel(), cropRegion)
-                } else null
+            val res = engine().export.generateEditorPreview(
+                sourcePath = srcPath,
+                outputPath = previewOutputFile.absolutePath,
+                maxDimension = AppConstants.PREVIEW_MAX_DIMENSION,
+                lutSize = lutSize.size,
+                step2 = Step2Params(
+                    globalIntensity = intensity,
+                    lumaLock = lumaLock,
+                    neutralAxisLock = neutralAxisLock,
+                    skinToneLock = skinToneLock,
+                    extremesRolloff = extremesRolloff,
+                    spatial3d = spatial3d
+                ),
+                step3 = Step3Params(
+                    exposure = exposure,
+                    contrast = contrast,
+                    highlights = highlights,
+                    shadows = shadows,
+                    temperature = temperature,
+                    tint = tint,
+                    vibrance = vibrance,
+                    saturation = saturation,
+                    clarity = clarity
+                ),
+                legacySharpen = sharpen,
+                legacyGrain = grain,
+                customLutPath = customLutPath,
+                lrColor = lightroomParams?.toEditorColorInput(),
+                spatialInput = buildSpatialInput(lightroomParams, cropRegion)
             )
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "preview_path")?.toString() ?: previewOutputFile.absolutePath
-                val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                PreviewResult.Success(previewPath = path, executionTimeMs = timeMs)
+            if (res.success && res.outputPath != null) {
+                PreviewResult.Success(
+                    previewPath = res.outputPath!!,
+                    executionTimeMs = res.executionTimeMs.toDouble()
+                )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                PreviewResult.Error(error = domainError, customMessage = message)
+                PreviewResult.Error(
+                    error = LutDomainError.fromPythonResponse(null, res.errorMessage),
+                    customMessage = res.errorMessage
+                )
             }
         }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            PreviewResult.Error(error = domainError, customMessage = error.localizedMessage)
+            PreviewResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
         }
     }
 
-    /**
-     * Exports an Adobe .cube 3D LUT from the Standalone Editor settings.
-     */
     suspend fun exportEditorCube(
         srcPath: String,
         lutSize: LutSize,
@@ -958,82 +756,64 @@ class PythonBridgeRepository(private val context: Context) {
         vibrance: Float = 0.0f,
         saturation: Float = 0.0f,
         customLutPath: String? = null,
-        lightroomParams: LightroomDevelopModel? = null
-    ): CubeExportResult = withContext(pythonDispatcher) {
+        lightroomParams: LightroomDevelopModel? = null,
+        colorSpaceKey: String = RgbSpaces.SRGB.key
+    ): CubeExportResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val outputDir = File(context.cacheDir, "shared_luts").apply { mkdirs() }
-            outputDir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.delete() }
+            outputDir.listFiles()?.forEach {
+                if (System.currentTimeMillis() - it.lastModified() > 3600_000L) it.delete()
+            }
             val timestamp = System.currentTimeMillis()
-            val uniqueTag = java.util.UUID.randomUUID().toString().take(8)
+            val uniqueTag = UUID.randomUUID().toString().take(8)
             val cubeFile = File(outputDir, "StealZaLUT_Editor_${timestamp}_${uniqueTag}_${lutSize.size}.cube")
 
-            val pyResult: PyObject = bridge.callAttr(
-                "export_cube_file",
-                srcPath,
-                "",  // No reference
-                cubeFile.absolutePath,
-                lutSize.size,
-                "reinhard",
-                intensity.toDouble(),
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                exposure.toDouble(),
-                contrast.toDouble(),
-                highlights.toDouble(),
-                shadows.toDouble(),
-                0.0,
-                0.0,
-                vibrance.toDouble(),
-                saturation.toDouble(),
-                temperature.toDouble(),
-                tint.toDouble(),
-                0.0,
-                0.0,
-                0.0,
-                lumaLock.toDouble(),
-                neutralAxisLock.toDouble(),
-                skinToneLock.toDouble(),
-                extremesRolloff.toDouble(),
-                spatial3d.toDouble(),
-                customLutPath,
-                lightroomParams?.let { LightroomSerializer.toJson(it) }
+            val res = engine().export.exportEditorCube(
+                outputPath = cubeFile.absolutePath,
+                lutSize = lutSize.size,
+                step2 = Step2Params(
+                    globalIntensity = intensity,
+                    lumaLock = lumaLock,
+                    neutralAxisLock = neutralAxisLock,
+                    skinToneLock = skinToneLock,
+                    extremesRolloff = extremesRolloff,
+                    spatial3d = spatial3d
+                ),
+                step3 = Step3Params(
+                    exposure = exposure,
+                    contrast = contrast,
+                    highlights = highlights,
+                    shadows = shadows,
+                    temperature = temperature,
+                    tint = tint,
+                    vibrance = vibrance,
+                    saturation = saturation
+                ),
+                customLutPath = customLutPath,
+                lrColor = lightroomParams?.toEditorColorInput(),
+                colorSpaceKey = colorSpaceKey
             )
 
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "lut_path")?.toString()
-                    ?: pyResult.callAttr("get", "cube_path")?.toString()
-                    ?: cubeFile.absolutePath
-                val target = File(path)
-                if (!target.exists() || !target.isFile || target.length() <= 0L) {
-                    android.util.Log.e("PythonBridgeRepository", "Python reported success but generated editor cube file is missing or empty: $path")
-                    val domainError = LutDomainError.ExportIoError("Fichier .cube généré introuvable ou vide sur le stockage interne")
-                    CubeExportResult.Error(error = domainError, customMessage = "Fichier .cube généré introuvable ou vide sur le stockage interne")
-                } else {
-                    val size = pyResult.callAttr("get", "lut_size")?.toInt() ?: lutSize.size
-                    val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
-                    CubeExportResult.Success(cubePath = target.canonicalPath, lutSize = size, executionTimeMs = timeMs)
-                }
+            if (res.success && cubeFile.isFile && cubeFile.length() > 0L) {
+                CubeExportResult.Success(
+                    cubePath = cubeFile.canonicalPath,
+                    lutSize = lutSize.size,
+                    executionTimeMs = res.executionTimeMs.toDouble()
+                )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                CubeExportResult.Error(error = domainError, customMessage = message)
+                CubeExportResult.Error(
+                    error = LutDomainError.ExportIoError(res.errorMessage ?: "Empty editor .cube export"),
+                    customMessage = res.errorMessage
+                )
             }
         }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            CubeExportResult.Error(error = domainError, customMessage = error.localizedMessage)
+            CubeExportResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
         }
     }
 
-    /**
-     * Exports a graded image from the Standalone Editor in high resolution.
-     */
     suspend fun exportEditorImage(
         srcPath: String,
         maxExportDim: Int = 2048,
@@ -1059,325 +839,271 @@ class PythonBridgeRepository(private val context: Context) {
         grain: Float = 0.0f,
         customLutPath: String? = null,
         lightroomParams: LightroomDevelopModel? = null,
-        cropRegion: com.stealzalut.mobile.data.model.CropRegion? = null
-    ): ImageExportResult = withContext(pythonDispatcher) {
-        val memoryDecision = resolveExportMemory(srcPath, maxExportDim)
-            ?: return@withContext ImageExportResult.Error(LutDomainError.OutOfMemoryError)
+        cropRegion: CropRegion? = null
+    ): ImageExportResult = withContext(computeDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-
             val outputDir = File(context.cacheDir, "exports_temp").apply { mkdirs() }
-            val timestamp = System.currentTimeMillis()
             val ext = if (format.equals("PNG", true)) "png" else "jpg"
-            val imageFile = File(outputDir, "StealZaLUT_Editor_Graded_${timestamp}.$ext")
+            val imageFile = File(outputDir, "StealZaLUT_Editor_Graded_${System.currentTimeMillis()}.$ext")
 
-            val pyResult: PyObject = bridge.callAttr(
-                "export_graded_image",
-                srcPath,
-                "",  // No reference
-                imageFile.absolutePath,
-                "reinhard",
-                intensity.toDouble(),
-                memoryDecision.maxDimension,
-                quality,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                lutSize.size,
-                exposure.toDouble(),
-                contrast.toDouble(),
-                highlights.toDouble(),
-                shadows.toDouble(),
-                0.0,
-                0.0,
-                vibrance.toDouble(),
-                saturation.toDouble(),
-                temperature.toDouble(),
-                tint.toDouble(),
-                clarity.toDouble(),
-                sharpen.toDouble(),
-                grain.toDouble(),
-                lumaLock.toDouble(),
-                neutralAxisLock.toDouble(),
-                skinToneLock.toDouble(),
-                extremesRolloff.toDouble(),
-                spatial3d.toDouble(),
-                customLutPath,
-                if (lightroomParams != null || (cropRegion != null && cropRegion.hasCrop)) {
-                    LightroomSerializer.toJson(lightroomParams ?: LightroomDevelopModel(), cropRegion)
-                } else null,
-                memoryDecision.wasReducedForMemory
+            val res = engine().export.exportEditorImage(
+                sourcePath = srcPath,
+                outputPath = imageFile.absolutePath,
+                maxExportDim = maxExportDim,
+                format = format,
+                quality = quality,
+                lutSize = lutSize.size,
+                step2 = Step2Params(
+                    globalIntensity = intensity,
+                    lumaLock = lumaLock,
+                    neutralAxisLock = neutralAxisLock,
+                    skinToneLock = skinToneLock,
+                    extremesRolloff = extremesRolloff,
+                    spatial3d = spatial3d
+                ),
+                step3 = Step3Params(
+                    exposure = exposure,
+                    contrast = contrast,
+                    highlights = highlights,
+                    shadows = shadows,
+                    temperature = temperature,
+                    tint = tint,
+                    vibrance = vibrance,
+                    saturation = saturation,
+                    clarity = clarity
+                ),
+                legacySharpen = sharpen,
+                legacyGrain = grain,
+                customLutPath = customLutPath,
+                lrColor = lightroomParams?.toEditorColorInput(),
+                spatialInput = buildSpatialInput(lightroomParams, cropRegion)
             )
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                val path = pyResult.callAttr("get", "image_path")?.toString() ?: imageFile.absolutePath
-                val w = pyResult.callAttr("get", "width")?.toInt() ?: 0
-                val h = pyResult.callAttr("get", "height")?.toInt() ?: 0
-                val timeMs = pyResult.callAttr("get", "execution_time_ms")?.toDouble() ?: 0.0
+            if (res.success) {
                 ImageExportResult.Success(
-                    imagePath = path,
-                    width = w,
-                    height = h,
-                    executionTimeMs = timeMs,
-                    wasReducedForMemory = memoryDecision.wasReducedForMemory
+                    imagePath = res.outputPath ?: imageFile.absolutePath,
+                    width = res.width,
+                    height = res.height,
+                    executionTimeMs = res.executionTimeMs.toDouble(),
+                    wasReducedForMemory = res.wasReducedForMemory
                 )
             } else {
-                val errorCode = pyResult.callAttr("get", "error_code")?.toString()
-                val message = pyResult.callAttr("get", "message")?.toString()
-                val domainError = LutDomainError.fromPythonResponse(errorCode, message)
-                ImageExportResult.Error(error = domainError, customMessage = message)
+                ImageExportResult.Error(
+                    error = LutDomainError.fromPythonResponse(null, res.errorMessage),
+                    customMessage = res.errorMessage
+                )
             }
         }.getOrElse { error ->
-            val domainError = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString())
-            ImageExportResult.Error(error = domainError, customMessage = error.localizedMessage)
+            ImageExportResult.Error(
+                error = LutDomainError.fromPythonResponse(null, error.localizedMessage ?: error.toString()),
+                customMessage = error.localizedMessage
+            )
         }
     }
 
-    /**
-     * Saves an editing preset using the Python Bridge and preset manager.
-     */
-    suspend fun saveEditingPresetBridge(preset: EditPreset): Result<String> = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
+    // ========================================================================
+    // LOCAL JSON PRESET MANAGER (Schema v2, Atomic Persistence)
+    // ========================================================================
 
-            val presetsDir = File(context.filesDir, "szl_presets").apply { mkdirs() }
+    private fun presetsDir(): File = File(context.filesDir, "szl_presets").apply { mkdirs() }
 
-            val step2Map = mapOf(
-                "global_intensity" to preset.step2Params.globalIntensity.toDouble(),
-                "luma_lock" to preset.step2Params.lumaLock.toDouble(),
-                "neutral_axis_lock" to preset.step2Params.neutralAxisLock.toDouble(),
-                "skin_tone_lock" to preset.step2Params.skinToneLock.toDouble(),
-                "extremes_rolloff" to preset.step2Params.extremesRolloff.toDouble(),
-                "spatial_3d" to preset.step2Params.spatial3d.toDouble()
+    private fun serializeEditPreset(preset: EditPreset): String {
+        val root = JSONObject().apply {
+            put("schema_version", 2)
+            put("id", preset.id)
+            put("name", preset.name)
+            put("created_at", preset.createdAt)
+            put("thumbnail_base64", preset.thumbnailBase64 ?: JSONObject.NULL)
+            put("lut_reference", preset.lutReference ?: JSONObject.NULL)
+            put("step2_params", JSONObject().apply {
+                put("global_intensity", preset.step2Params.globalIntensity.toDouble())
+                put("luma_lock", preset.step2Params.lumaLock.toDouble())
+                put("neutral_axis_lock", preset.step2Params.neutralAxisLock.toDouble())
+                put("skin_tone_lock", preset.step2Params.skinToneLock.toDouble())
+                put("extremes_rolloff", preset.step2Params.extremesRolloff.toDouble())
+                put("spatial_3d", preset.step2Params.spatial3d.toDouble())
+            })
+            put("step3_params", JSONObject().apply {
+                put("exposure", preset.step3Params.exposure.toDouble())
+                put("contrast", preset.step3Params.contrast.toDouble())
+                put("highlights", preset.step3Params.highlights.toDouble())
+                put("shadows", preset.step3Params.shadows.toDouble())
+                put("temperature", preset.step3Params.temperature.toDouble())
+                put("tint", preset.step3Params.tint.toDouble())
+                put("vibrance", preset.step3Params.vibrance.toDouble())
+                put("saturation", preset.step3Params.saturation.toDouble())
+                put("clarity", preset.step3Params.clarity.toDouble())
+                put("sharpen", preset.step3Params.sharpen.toDouble())
+                put("grain", preset.step3Params.grain.toDouble())
+            })
+            put("lightroom_params", JSONObject(LightroomSerializer.toJson(preset.lightroomParams)))
+        }
+        return root.toString(2)
+    }
+
+    private fun parseEditPresetFile(file: File): EditPreset? {
+        return try {
+            val root = JSONObject(file.readText())
+            val id = root.optString("id").ifBlank { file.nameWithoutExtension }
+            val name = root.optString("name", "Untitled")
+            val createdAt = root.optLong("created_at", file.lastModified())
+            val thumb = root.optString("thumbnail_base64").takeIf { it.isNotBlank() && it != "null" }
+            val lutRef = root.optString("lut_reference").takeIf { it.isNotBlank() && it != "null" }
+
+            val s2Obj = root.optJSONObject("step2_params")
+            val s2 = if (s2Obj != null) {
+                Step2Model(
+                    globalIntensity = s2Obj.optDouble("global_intensity", 1.0).toFloat(),
+                    lumaLock = s2Obj.optDouble("luma_lock", 0.0).toFloat(),
+                    neutralAxisLock = s2Obj.optDouble("neutral_axis_lock", 0.0).toFloat(),
+                    skinToneLock = s2Obj.optDouble("skin_tone_lock", 0.0).toFloat(),
+                    extremesRolloff = s2Obj.optDouble("extremes_rolloff", 0.0).toFloat(),
+                    spatial3d = s2Obj.optDouble("spatial_3d", 0.0).toFloat()
+                )
+            } else Step2Model()
+
+            val s3Obj = root.optJSONObject("step3_params")
+            val s3 = if (s3Obj != null) {
+                Step3Model(
+                    exposure = s3Obj.optDouble("exposure", 0.0).toFloat(),
+                    contrast = s3Obj.optDouble("contrast", 0.0).toFloat(),
+                    highlights = s3Obj.optDouble("highlights", 0.0).toFloat(),
+                    shadows = s3Obj.optDouble("shadows", 0.0).toFloat(),
+                    temperature = s3Obj.optDouble("temperature", 0.0).toFloat(),
+                    tint = s3Obj.optDouble("tint", 0.0).toFloat(),
+                    vibrance = s3Obj.optDouble("vibrance", 0.0).toFloat(),
+                    saturation = s3Obj.optDouble("saturation", 0.0).toFloat(),
+                    clarity = s3Obj.optDouble("clarity", 0.0).toFloat(),
+                    sharpen = s3Obj.optDouble("sharpen", 0.0).toFloat(),
+                    grain = s3Obj.optDouble("grain", 0.0).toFloat()
+                )
+            } else Step3Model()
+
+            val lrObj = root.optJSONObject("lightroom_params")
+            val lrParams = if (lrObj != null) {
+                LightroomDeserializer.fromJson(lrObj.toString())
+            } else LightroomDevelopModel()
+
+            EditPreset(
+                id = id,
+                name = name,
+                createdAt = createdAt,
+                thumbnailBase64 = thumb,
+                lutReference = lutRef,
+                step2Params = s2,
+                step3Params = s3,
+                lightroomParams = lrParams,
+                filePath = file.absolutePath
             )
-
-            val step3Map = mapOf(
-                "exposure" to preset.step3Params.exposure.toDouble(),
-                "contrast" to preset.step3Params.contrast.toDouble(),
-                "highlights" to preset.step3Params.highlights.toDouble(),
-                "shadows" to preset.step3Params.shadows.toDouble(),
-                "temperature" to preset.step3Params.temperature.toDouble(),
-                "tint" to preset.step3Params.tint.toDouble(),
-                "vibrance" to preset.step3Params.vibrance.toDouble(),
-                "saturation" to preset.step3Params.saturation.toDouble(),
-                "clarity" to preset.step3Params.clarity.toDouble(),
-                "sharpen" to preset.step3Params.sharpen.toDouble(),
-                "grain" to preset.step3Params.grain.toDouble()
-            )
-
-            val lrJson = LightroomSerializer.toJson(preset.lightroomParams)
-
-            val pyResult = bridge.callAttr(
-                "save_preset_bridge",
-                preset.name,
-                step2Map,
-                step3Map,
-                preset.lutReference,
-                preset.thumbnailBase64,
-                presetsDir.absolutePath,
-                lrJson
-            )
-
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status == "success") {
-                pyResult.callAttr("get", "preset_path")?.toString() ?: ""
-            } else {
-                val msg = pyResult.callAttr("get", "message")?.toString() ?: "Erreur sauvegarde preset"
-                throw IllegalStateException(msg)
-            }
+        } catch (_: Exception) {
+            null
         }
     }
 
-    /**
-     * Lists all saved editing presets (.szlpreset).
-     */
-    suspend fun listEditingPresetsBridge(): List<EditPreset> = withContext(pythonDispatcher) {
+    private fun resolvePresetFile(presetIdOrPath: String): File? {
+        val direct = File(presetIdOrPath)
+        if (direct.isFile) return direct
+        val dir = presetsDir()
+        val byName = File(dir, "$presetIdOrPath.szlpreset")
+        if (byName.isFile) return byName
+        val byJson = File(dir, "$presetIdOrPath.json")
+        if (byJson.isFile) return byJson
+        return dir.listFiles()?.firstOrNull { file ->
+            file.isFile && (parseEditPresetFile(file)?.id == presetIdOrPath)
+        }
+    }
+
+    private fun writeFileAtomically(target: File, content: String) {
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeText(content)
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+    }
+
+    suspend fun saveEditingPresetBridge(preset: EditPreset): Result<String> = withContext(ioDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets").apply { mkdirs() }
+            val target = File(presetsDir(), "${preset.id}.szlpreset")
+            writeFileAtomically(target, serializeEditPreset(preset))
+            target.absolutePath
+        }
+    }
 
-            val pyResult = bridge.callAttr("list_presets_bridge", presetsDir.absolutePath)
-            val status = pyResult.callAttr("get", "status")?.toString()
-            if (status != "success") return@suspendRunCatching emptyList<EditPreset>()
-
-            val pyList = pyResult.callAttr("get", "presets") ?: return@suspendRunCatching emptyList<EditPreset>()
-            val count = pyList.callAttr("__len__")?.toInt() ?: 0
-            val list = mutableListOf<EditPreset>()
-
-            for (i in 0 until count) {
-                val item = pyList.callAttr("__getitem__", i) ?: continue
-                val id = item.callAttr("get", "id")?.toString() ?: ""
-                val name = item.callAttr("get", "name")?.toString() ?: "Sans titre"
-                val createdAt = item.callAttr("get", "created_at")?.toLong() ?: System.currentTimeMillis()
-                val lutRef = item.callAttr("get", "lut_reference")?.toString()
-                val thumb = item.callAttr("get", "thumbnail_base64")?.toString()
-                val filePath = item.callAttr("get", "_file_path")?.toString()
-
-                val s2Obj = item.callAttr("get", "step2_params")
-                val s2 = Step2Model(
-                    globalIntensity = s2Obj?.callAttr("get", "global_intensity")?.toDouble()?.toFloat() ?: 1.0f,
-                    lumaLock = s2Obj?.callAttr("get", "luma_lock")?.toDouble()?.toFloat() ?: 0.0f,
-                    neutralAxisLock = s2Obj?.callAttr("get", "neutral_axis_lock")?.toDouble()?.toFloat() ?: 0.0f,
-                    skinToneLock = s2Obj?.callAttr("get", "skin_tone_lock")?.toDouble()?.toFloat() ?: 0.0f,
-                    extremesRolloff = s2Obj?.callAttr("get", "extremes_rolloff")?.toDouble()?.toFloat() ?: 0.0f,
-                    spatial3d = s2Obj?.callAttr("get", "spatial_3d")?.toDouble()?.toFloat() ?: 0.0f
-                )
-
-                val s3Obj = item.callAttr("get", "step3_params")
-                val s3 = Step3Model(
-                    exposure = s3Obj?.callAttr("get", "exposure")?.toDouble()?.toFloat() ?: 0.0f,
-                    contrast = s3Obj?.callAttr("get", "contrast")?.toDouble()?.toFloat() ?: 0.0f,
-                    highlights = s3Obj?.callAttr("get", "highlights")?.toDouble()?.toFloat() ?: 0.0f,
-                    shadows = s3Obj?.callAttr("get", "shadows")?.toDouble()?.toFloat() ?: 0.0f,
-                    temperature = s3Obj?.callAttr("get", "temperature")?.toDouble()?.toFloat() ?: 0.0f,
-                    tint = s3Obj?.callAttr("get", "tint")?.toDouble()?.toFloat() ?: 0.0f,
-                    vibrance = s3Obj?.callAttr("get", "vibrance")?.toDouble()?.toFloat() ?: 0.0f,
-                    saturation = s3Obj?.callAttr("get", "saturation")?.toDouble()?.toFloat() ?: 0.0f,
-                    clarity = s3Obj?.callAttr("get", "clarity")?.toDouble()?.toFloat() ?: 0.0f,
-                    sharpen = s3Obj?.callAttr("get", "sharpen")?.toDouble()?.toFloat() ?: 0.0f,
-                    grain = s3Obj?.callAttr("get", "grain")?.toDouble()?.toFloat() ?: 0.0f
-                )
-
-                val lrObj = item.callAttr("get", "lightroom_params")
-                val lrParams = if (lrObj != null && !lrObj.toString().equals("null", ignoreCase = true)) {
-                    val str = lrObj.toString()
-                    val lrJson = if (str.startsWith("{")) str else {
-                        // In case Chaquopy represented it as a map or json representation
-                        suspendRunCatching {
-                            val map = lrObj.asMap()
-                            JSONObject(map.map { (k, v) -> k.toString() to v.toString() }.toMap()).toString()
-                        }.getOrDefault("{}")
-                    }
-                    suspendRunCatching { LightroomDeserializer.fromJson(lrJson) }.getOrDefault(LightroomDevelopModel())
-                } else {
-                    LightroomDevelopModel()
-                }
-
-                list.add(
-                    EditPreset(
-                        id = id,
-                        name = name,
-                        createdAt = createdAt,
-                        thumbnailBase64 = thumb,
-                        lutReference = lutRef,
-                        step2Params = s2,
-                        step3Params = s3,
-                        lightroomParams = lrParams,
-                        filePath = filePath
-                    )
-                )
-            }
-            list
+    suspend fun listEditingPresetsBridge(): List<EditPreset> = withContext(ioDispatcher) {
+        suspendRunCatching {
+            val dir = presetsDir()
+            dir.listFiles { f -> f.isFile && (f.extension == "szlpreset" || f.extension == "json") }
+                ?.mapNotNull { parseEditPresetFile(it) }
+                ?.sortedByDescending { it.createdAt }
+                ?: emptyList()
         }.getOrDefault(emptyList())
     }
 
-    /**
-     * Deletes a saved editing preset.
-     */
-    suspend fun deleteEditingPresetBridge(presetIdOrPath: String): Boolean = withContext(pythonDispatcher) {
+    suspend fun deleteEditingPresetBridge(presetIdOrPath: String): Boolean = withContext(ioDispatcher) {
         suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets")
-
-            val pyResult = bridge.callAttr("delete_preset_bridge", presetIdOrPath, presetsDir.absolutePath)
-            pyResult.callAttr("get", "deleted")?.toBoolean() ?: false
+            resolvePresetFile(presetIdOrPath)?.delete() ?: false
         }.getOrDefault(false)
     }
 
-    /**
-     * Duplicates an existing editing preset.
-     */
-    suspend fun duplicateEditingPresetBridge(presetIdOrPath: String, newName: String? = null): Boolean = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets")
-            val pyResult = bridge.callAttr("duplicate_preset_bridge", presetIdOrPath, newName, presetsDir.absolutePath)
-            pyResult.callAttr("get", "status")?.toString() == "success"
-        }.getOrDefault(false)
-    }
-
-    /**
-     * Renames an existing editing preset.
-     */
-    suspend fun renameEditingPresetBridge(presetIdOrPath: String, newName: String): Boolean = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets")
-            val pyResult = bridge.callAttr("rename_preset_bridge", presetIdOrPath, newName, presetsDir.absolutePath)
-            pyResult.callAttr("get", "status")?.toString() == "success"
-        }.getOrDefault(false)
-    }
-
-    /**
-     * Exports an editing preset to a file.
-     */
-    suspend fun exportEditingPresetBridge(presetIdOrPath: String, exportPath: String): String? = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets")
-            val pyResult = bridge.callAttr("export_preset_bridge", presetIdOrPath, exportPath, presetsDir.absolutePath)
-            if (pyResult.callAttr("get", "status")?.toString() == "success") {
-                pyResult.callAttr("get", "export_path")?.toString()
-            } else null
-        }.getOrNull()
-    }
-
-    /**
-     * Imports an editing preset from a file.
-     */
-    suspend fun importEditingPresetBridge(importPath: String): Boolean = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val presetsDir = File(context.filesDir, "szl_presets")
-            val pyResult = bridge.callAttr("import_preset_bridge", importPath, presetsDir.absolutePath)
-            pyResult.callAttr("get", "status")?.toString() == "success"
-        }.getOrDefault(false)
-    }
-
-    suspend fun clearCaches(): Boolean = withContext(pythonDispatcher) {
-        suspendRunCatching {
-            val py = PythonRuntime.ensureStarted(context)
-            val bridge = py.getModule("stealzalut.bridge")
-            val pyResult: PyObject = bridge.callAttr("clear_caches")
-            pyResult.callAttr("get", "status")?.toString() == "success"
-        }.getOrDefault(false)
-    }
-
-    private fun resolveExportMemory(
-        srcPath: String,
-        requestedMaxDimension: Int
-    ): ExportMemoryDecision? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(srcPath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return ExportMemoryGuard.fallback(requestedMaxDimension)
+    suspend fun duplicateEditingPresetBridge(presetIdOrPath: String, newName: String? = null): Boolean =
+        withContext(ioDispatcher) {
+            suspendRunCatching {
+                val srcFile = resolvePresetFile(presetIdOrPath) ?: return@suspendRunCatching false
+                val orig = parseEditPresetFile(srcFile) ?: return@suspendRunCatching false
+                val copyId = UUID.randomUUID().toString()
+                val copyPreset = orig.copy(
+                    id = copyId,
+                    name = newName?.takeIf { it.isNotBlank() } ?: "${orig.name} (Copy)",
+                    createdAt = System.currentTimeMillis()
+                )
+                val target = File(presetsDir(), "$copyId.szlpreset")
+                writeFileAtomically(target, serializeEditPreset(copyPreset))
+                true
+            }.getOrDefault(false)
         }
 
-        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            ?: return ExportMemoryGuard.fallback(requestedMaxDimension)
-        val memoryInfo = ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-        return ExportMemoryGuard.resolve(
-            width = bounds.outWidth,
-            height = bounds.outHeight,
-            requestedMaxDimension = requestedMaxDimension,
-            availableMemoryBytes = memoryInfo.availMem
-        )
+    suspend fun renameEditingPresetBridge(presetIdOrPath: String, newName: String): Boolean =
+        withContext(ioDispatcher) {
+            suspendRunCatching {
+                val file = resolvePresetFile(presetIdOrPath) ?: return@suspendRunCatching false
+                val orig = parseEditPresetFile(file) ?: return@suspendRunCatching false
+                val updated = orig.copy(name = newName.trim().ifBlank { orig.name })
+                writeFileAtomically(file, serializeEditPreset(updated))
+                true
+            }.getOrDefault(false)
+        }
+
+    suspend fun exportEditingPresetBridge(presetIdOrPath: String, exportPath: String): String? =
+        withContext(ioDispatcher) {
+            suspendRunCatching {
+                val file = resolvePresetFile(presetIdOrPath) ?: return@suspendRunCatching null
+                val target = File(exportPath)
+                writeFileAtomically(target, file.readText())
+                target.absolutePath
+            }.getOrNull()
+        }
+
+    suspend fun importEditingPresetBridge(importPath: String): Boolean = withContext(ioDispatcher) {
+        suspendRunCatching {
+            val src = File(importPath)
+            if (!src.isFile) return@suspendRunCatching false
+            val parsed = parseEditPresetFile(src) ?: return@suspendRunCatching false
+            val newId = UUID.randomUUID().toString()
+            val imported = parsed.copy(id = newId, createdAt = System.currentTimeMillis())
+            val target = File(presetsDir(), "$newId.szlpreset")
+            writeFileAtomically(target, serializeEditPreset(imported))
+            true
+        }.getOrDefault(false)
     }
 
-    /**
-     * Builds a Share Intent for any generated file using FileProvider.
-     */
+    suspend fun clearCaches(): Boolean = withContext(computeDispatcher) {
+        suspendRunCatching {
+            engine().export.clearCaches()
+            true
+        }.getOrDefault(false)
+    }
+
     fun createShareIntent(filePath: String, mimeType: String = "*/*"): Intent {
         val file = File(filePath)
         val contentUri: Uri = FileProvider.getUriForFile(
@@ -1389,6 +1115,177 @@ class PythonBridgeRepository(private val context: Context) {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, contentUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    private fun LightroomDevelopModel.toEditorColorInput(): EditorColorInput =
+        EditorColorInput(
+            isBasicEnabled = isBasicEnabled,
+            isToneCurveEnabled = isToneCurveEnabled,
+            isColorMixerEnabled = isColorMixerEnabled,
+            isColorGradingEnabled = isColorGradingEnabled,
+            isCalibrationEnabled = isCalibrationEnabled,
+            basic = BasicSettings(
+                exposure = basic.exposure,
+                contrast = basic.contrast,
+                highlights = basic.highlights,
+                shadows = basic.shadows,
+                whites = basic.whites,
+                blacks = basic.blacks,
+                temp = basic.temp,
+                tint = basic.tint,
+                vibrance = basic.vibrance,
+                saturation = basic.saturation,
+                texture = basic.texture,
+                clarity = basic.clarity,
+                dehaze = basic.dehaze
+            ),
+            toneCurve = ToneCurveSettings(
+                mode = toneCurve.mode,
+                shadowSplit = toneCurve.shadowSplit,
+                midtoneSplit = toneCurve.midtoneSplit,
+                highlightSplit = toneCurve.highlightSplit,
+                shadows = toneCurve.shadows,
+                darks = toneCurve.darks,
+                lights = toneCurve.lights,
+                highlights = toneCurve.highlights,
+                rgbPoints = toneCurve.rgbPoints.map { Point2D(it.first, it.second) },
+                redPoints = toneCurve.redPoints.map { Point2D(it.first, it.second) },
+                greenPoints = toneCurve.greenPoints.map { Point2D(it.first, it.second) },
+                bluePoints = toneCurve.bluePoints.map { Point2D(it.first, it.second) }
+            ),
+            colorMixer = ColorMixerSettings(
+                mode = colorMixer.mode,
+                hueRed = colorMixer.hueRed, satRed = colorMixer.satRed, lumRed = colorMixer.lumRed,
+                hueOrange = colorMixer.hueOrange, satOrange = colorMixer.satOrange, lumOrange = colorMixer.lumOrange,
+                hueYellow = colorMixer.hueYellow, satYellow = colorMixer.satYellow, lumYellow = colorMixer.lumYellow,
+                hueGreen = colorMixer.hueGreen, satGreen = colorMixer.satGreen, lumGreen = colorMixer.lumGreen,
+                hueAqua = colorMixer.hueAqua, satAqua = colorMixer.satAqua, lumAqua = colorMixer.lumAqua,
+                hueBlue = colorMixer.hueBlue, satBlue = colorMixer.satBlue, lumBlue = colorMixer.lumBlue,
+                huePurple = colorMixer.huePurple, satPurple = colorMixer.satPurple, lumPurple = colorMixer.lumPurple,
+                hueMagenta = colorMixer.hueMagenta, satMagenta = colorMixer.satMagenta, lumMagenta = colorMixer.lumMagenta,
+                pointActive = colorMixer.pointActive,
+                pointTargetR = colorMixer.pointTargetR,
+                pointTargetG = colorMixer.pointTargetG,
+                pointTargetB = colorMixer.pointTargetB,
+                pointRange = colorMixer.pointRange,
+                pointHueShift = colorMixer.pointHueShift,
+                pointSatShift = colorMixer.pointSatShift,
+                pointLumShift = colorMixer.pointLumShift
+            ),
+            colorGrading = ColorGradingSettings(
+                shadowHue = colorGrading.shadowHue, shadowSat = colorGrading.shadowSat, shadowLum = colorGrading.shadowLum,
+                midtoneHue = colorGrading.midtoneHue, midtoneSat = colorGrading.midtoneSat, midtoneLum = colorGrading.midtoneLum,
+                highlightHue = colorGrading.highlightHue, highlightSat = colorGrading.highlightSat, highlightLum = colorGrading.highlightLum,
+                globalHue = colorGrading.globalHue, globalSat = colorGrading.globalSat, globalLum = colorGrading.globalLum,
+                balance = colorGrading.balance, blending = colorGrading.blending
+            ),
+            calibration = CalibrationSettings(
+                shadowTint = calibration.shadowTint,
+                redHue = calibration.redHue, redSat = calibration.redSat,
+                greenHue = calibration.greenHue, greenSat = calibration.greenSat,
+                blueHue = calibration.blueHue, blueSat = calibration.blueSat
+            )
+        )
+
+    private fun buildSpatialInput(
+        lr: LightroomDevelopModel?,
+        crop: CropRegion?
+    ): SpatialPipelineInput? {
+        if (lr == null && (crop == null || !crop.hasCrop)) return null
+        val m = lr ?: LightroomDevelopModel()
+        val c = crop ?: CropRegion()
+        return SpatialPipelineInput(
+            isBasicEnabled = m.isBasicEnabled,
+            isDetailEnabled = m.isDetailEnabled,
+            isLensCorrectionsEnabled = m.isLensCorrectionsEnabled,
+            isTransformEnabled = m.isTransformEnabled,
+            isLensBlurEnabled = m.isLensBlurEnabled,
+            isEffectsEnabled = m.isEffectsEnabled,
+            basic = BasicSettings(
+                texture = m.basic.texture,
+                clarity = m.basic.clarity,
+                dehaze = m.basic.dehaze
+            ),
+            detail = DetailSettings(
+                sharpenAmount = m.detail.sharpenAmount,
+                sharpenRadius = m.detail.sharpenRadius,
+                sharpenDetail = m.detail.sharpenDetail,
+                sharpenMasking = m.detail.sharpenMasking,
+                nrLuminance = m.detail.nrLuminance,
+                nrLumDetail = m.detail.nrLumDetail,
+                nrColor = m.detail.nrColor
+            ),
+            lensCorrections = LensCorrectionsSettings(
+                distortion = m.lensCorrections.distortion,
+                removeCa = m.lensCorrections.removeCa,
+                caRedCyan = m.lensCorrections.caRedCyan,
+                caBlueYellow = m.lensCorrections.caBlueYellow,
+                vignetteAmount = m.lensCorrections.vignetteAmount,
+                vignetteMidpoint = m.lensCorrections.vignetteMidpoint
+            ),
+            transform = TransformSettings(
+                vertical = m.transform.vertical,
+                horizontal = m.transform.horizontal,
+                rotate = m.transform.rotate,
+                aspect = m.transform.aspect,
+                scale = m.transform.scale,
+                offsetX = m.transform.offsetX,
+                offsetY = m.transform.offsetY
+            ),
+            lensBlur = LensBlurSettings(
+                enabled = m.lensBlur.enabled,
+                blurAmount = m.lensBlur.blurAmount,
+                bokehStyle = m.lensBlur.bokehStyle,
+                bokehBoost = m.lensBlur.bokehBoost,
+                focalRange = m.lensBlur.focalRange
+            ),
+            effects = EffectsSettings(
+                vignetteAmount = m.effects.vignetteAmount,
+                vignetteMidpoint = m.effects.vignetteMidpoint,
+                vignetteRoundness = m.effects.vignetteRoundness,
+                vignetteFeather = m.effects.vignetteFeather,
+                vignetteHighlights = m.effects.vignetteHighlights,
+                grainAmount = m.effects.grainAmount,
+                grainSize = m.effects.grainSize,
+                grainRoughness = m.effects.grainRoughness
+            ),
+            crop = CropSettings(
+                left = c.left,
+                top = c.top,
+                right = c.right,
+                bottom = c.bottom,
+                angle = c.angle
+            )
+        )
+    }
+
+    private fun describeZoneName(meanLab: FloatArray?): String {
+        if (meanLab == null || meanLab.size < 3) return "Zone"
+        val l = meanLab[0]
+        val c = sqrt(meanLab[1] * meanLab[1] + meanLab[2] * meanLab[2])
+        val tone = when {
+            l < 0.35f -> "Shadows"
+            l < 0.70f -> "Midtones"
+            else -> "Highlights"
+        }
+        return if (c < 0.03f) "$tone Neutral" else "$tone ${describeHue(meanLab)}"
+    }
+
+    private fun describeHue(meanLab: FloatArray): String {
+        val c = sqrt(meanLab[1] * meanLab[1] + meanLab[2] * meanLab[2])
+        if (c < 0.025f) return "Neutral"
+        var deg = Math.toDegrees(kotlin.math.atan2(meanLab[2].toDouble(), meanLab[1].toDouble())).toFloat()
+        if (deg < 0f) deg += 360f
+        return when {
+            deg < 25f || deg >= 340f -> "Magenta-Red"
+            deg < 55f -> "Red-Orange"
+            deg < 90f -> "Amber-Gold"
+            deg < 135f -> "Yellow-Green"
+            deg < 175f -> "Green"
+            deg < 220f -> "Cyan-Teal"
+            deg < 275f -> "Blue"
+            else -> "Violet"
         }
     }
 }

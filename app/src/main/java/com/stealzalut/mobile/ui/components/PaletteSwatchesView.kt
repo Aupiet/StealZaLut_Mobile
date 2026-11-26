@@ -1,5 +1,6 @@
 package com.stealzalut.mobile.ui.components
 
+import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,24 +26,26 @@ import com.stealzalut.mobile.ui.theme.icons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.ui.theme.ColorCardReference
+import kotlinx.coroutines.launch
 
 /**
  * Cinema Color Swatches View (Pantone / Wes Anderson / ShotDeck style).
@@ -59,7 +62,8 @@ fun PaletteSwatchesView(
 ) {
     if (colors.isEmpty()) return
 
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     val copyLabel = stringResource(R.string.swatch_copy_label)
     val cinemaBadge = stringResource(R.string.palette_shot_cinema)
@@ -169,7 +173,9 @@ fun PaletteSwatchesView(
                             role = Role.Button,
                             onClickLabel = copyLabel
                         ) {
-                            clipboardManager.setText(AnnotatedString(hexUpper))
+                            coroutineScope.launch {
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, hexUpper)))
+                            }
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                 ) {

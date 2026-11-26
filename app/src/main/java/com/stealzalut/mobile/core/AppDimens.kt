@@ -152,6 +152,46 @@ object AppDimens {
     val DoubleViewHandleWidth: Dp = 48.dp
     val DoubleViewHandleHeight: Dp = 4.dp
 
+    // --- Studio Live, Filmstrip, Explorer & Look Matrix ---
+    val FilmstripThumbSize: Dp = 64.dp
+    val FilmstripItemWidth: Dp = 68.dp
+    val FilmstripItemHeight: Dp = 86.dp
+    val SwatchCircleSize: Dp = 34.dp
+    val MiniPhotoThumbSize: Dp = 44.dp
+    val ExplorerCardImageHeight: Dp = 146.dp
+    val CurtainHandleSmallSize: Dp = 28.dp
+    val StudioLiveViewportMinHeight: Dp = 280.dp
+    val BorderSelected: Dp = 2.5.dp
+    val PillHeightCompact: Dp = 32.dp
+    val DotIndicatorSize: Dp = 6.dp
+    val MatrixTileMinHeight: Dp = 190.dp
+    val PresetCardWidth: Dp = 104.dp
+    val PresetCardImageHeight: Dp = 74.dp
+    val LodProgressBarHeight: Dp = 3.dp
+    val SwatchCircleCompactSize: Dp = 30.dp
+    val SkeletonBarPrimaryHeight: Dp = 10.dp
+    val SkeletonBarSecondaryHeight: Dp = 8.dp
+    val SkeletonBarPrimaryWidth: Dp = 110.dp
+    val SkeletonBarSecondaryWidth: Dp = 75.dp
+    val CatalogRecommendedCardWidth: Dp = 132.dp
+    val CatalogRecommendedImageHeight: Dp = 96.dp
+    val TopBarPhotoThumbSize: Dp = 20.dp
+    val RecentThumbSize: Dp = 64.dp
+    val SwatchStripHeight: Dp = 22.dp
+    val MatrixTileConfigMaxHeight: Dp = 260.dp
+    val ZoneCircleSize: Dp = 24.dp
+
+    // --- V7 Profile, Carousel & Settings Tokens ---
+    val ProfileAvatarSize: Dp = 58.dp
+    val ThemeSwatchDotSize: Dp = 22.dp
+    val CarouselHorizontalPeek: Dp = 24.dp
+    val CarouselDotActiveWidth: Dp = 18.dp
+    val RecentDeleteBadgeSize: Dp = 22.dp
+    val RecentDeleteIconSize: Dp = 12.dp
+    val StorageGaugeHeight: Dp = 6.dp
+    val CarouselSwatchBarHeight: Dp = 20.dp
+    val ThemeCardCornerRadius: Dp = 14.dp
+
     // --- Typography Scale Tokens ---
     val FontDisplayLarge: TextUnit = 32.sp
     val FontDisplayMedium: TextUnit = 28.sp

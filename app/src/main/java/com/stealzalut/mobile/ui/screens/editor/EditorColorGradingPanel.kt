@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -139,7 +139,7 @@ fun EditorColorGradingPanel(
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
     ) {
         // --- 1. Ergonomic Scrollable Tab Row ---
-        ScrollableTabRow(
+        PrimaryScrollableTabRow(
             selectedTabIndex = selectedTab,
             edgePadding = AppDimens.SpacingSmall,
             containerColor = Color.Transparent,

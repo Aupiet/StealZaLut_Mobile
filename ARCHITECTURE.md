@@ -6,7 +6,7 @@ Ce document présente l'architecture technique, mathématique et logicielle de *
 
 ## 1. Alignement Architectural Desktop (`stealzalut`) vs Mobile (`StealZaLut_Mobile`)
 
-StealZaLUT repose sur un principe d'alignement strict entre la version Desktop de référence (Python / Qt / NumPy / SciPy) et la version Mobile (Jetpack Compose / Chaquopy Python 3.10) :
+StealZaLUT repose sur un principe d'alignement strict entre la version Desktop de référence (Python / Qt / NumPy / SciPy) et la version Mobile (Jetpack Compose / Moteur 100 % Kotlin JVM pur `:engine`) :
 
 | Composant | Référence Desktop (`src/stealzalut/`) | Implémentation Mobile (`:engine`) | Rôle & Invariants |
 | :--- | :--- | :--- | :--- |
@@ -21,7 +21,7 @@ StealZaLUT repose sur un principe d'alignement strict entre la version Desktop d
 | **GPU Preview** | N/A (OpenGL Qt) | `ui/preview/GpuPreviewEngine.kt` | Moteur AGSL RuntimeShader instantané (< 1 ms) avec repli ColorMatrix, deltas différentiels relatifs et parité $\Delta E \le 0.5$. |
 | **Crop Physics** | N/A (QGraphicsItem) | `ui/screens/editor/EditorCropOverlay.kt` | Physique mathématique pure (`CropPhysics`), verrouillage de ratio d'aspect strict, poignées L-brackets et redressement 120 FPS. |
 | **Project Storage** | N/A (Fichiers locaux) | `data/repository/ProjectRepository.kt` | Persistance sidecar atomique non-destructive des sessions d'édition (`project.json`, photo locale et vignette). |
-| **Feature Guide** | N/A | `ui/screens/guide/` | Centre d'aide interactif des 12 outils avec comparateur unifié `DoubleViewComparison` et cache d'effets pré-rendus. |
+| **Feature Guide** | N/A | `ui/screens/guide/` | Centre d'aide interactif des 17 outils avec comparateur unifié `DoubleViewComparison` et cache d'effets pré-rendus. |
 
 ---
 
@@ -90,7 +90,7 @@ Le cœur du traitement est unifié entre l'image affichée à l'écran et la 3D 
 - `_SRC_PROXY_CACHE` : Conserve le proxy de prévisualisation (bord long $\le 1024\text{ px}$) pour éviter tout décodage JPEG lors du déplacement des curseurs.
 - Grâce à cette architecture, toute modification des 6 curseurs de l'Étape 2 ou des 11 curseurs de l'Étape 3 s'exécute en **moins de 5 ms** sur le lattice ou le proxy, garantissant une fluidité de 60 à 120 FPS sur smartphone.
 
-### 2.2 Architecture de Prévisualisation GPU Hybride à 2 Étages (AGSL / ColorMatrix & Chaquopy)
+### 2.2 Architecture de Prévisualisation GPU Hybride à 2 Étages (AGSL / ColorMatrix & Moteur Kotlin `:engine`)
 Pour concilier l'exigence de réactivité tactile absolue (60–120 FPS sans saccade) et la règle d'or WYSIWYG (ADR-08, ADR-21, ADR-22), l'application implémente un pipeline hybride différentiel à deux étages (`GpuPreviewEngine.kt`) :
 1. **Étage 1 (GPU / < 1 ms par trame) :**
    - Évaluation instantanée des ajustements sur GPU via AGSL `RuntimeShader` (`android.graphics.RuntimeShader`) sur Android 13+ (API 33+), avec repli matériel transparent sur `ColorFilter.colorMatrix` pour Android 7.0–12 (API 24–32).
@@ -118,7 +118,7 @@ L'éditeur intègre un système complet de gestion de projets d'édition non-des
 - Sauvegarde automatique en arrière-plan débouncée à 2 secondes lors de toute modification.
 - Écran d'accueil de l'éditeur affichant l'historique chronologique des projets récents avec métadonnées relatives, duplication, renommage et suppression.
 
-### 2.5 Centre d'Aide & Découverte des 15 Outils Photographiques et 3D LUT
+### 2.5 Centre d'Aide & Découverte des 17 Outils Photographiques et 3D LUT
 L'application propose un espace dédié à l'apprentissage et à la découverte interactive des outils majeurs (`ui/screens/guide/`) :
 - Modélisation typée `FeatureGuideModel` (catégories, paramètres, échelles de valeurs, conseils pratiques).
 - Couverture intégrale des **outils de retouche Lightroom** (Recadrage, Courbes, Mixeur HSL, Étalonnage 3 Voies, Étalonnage Capteur, Netteté, Optique, Géométrie, Flou d'objectif, Effets & Grain) ET de la **création de 3D LUT** (Algorithmes de transfert MKL/HM/Reinhard/Cinématique, Masques & Protections OKLab, Résolution de grille 3D LUT 17³/33³/64³, Exportation `.cube`).
@@ -268,45 +268,29 @@ L'application respecte une séparation stricte des responsabilités par couches,
 StealZaLut_Mobile/
 ├── ARCHITECTURE.md                          Documentation architecturale globale
 ├── CODING_STANDARDS.md                      Charte technique et invariants WYSIWYG
+├── CONTRIBUTING.md                          Règles de contribution et validations locales
 ├── LICENSE                                  Licence open-source MIT
+├── PROGRESS.md                              Tableau de bord du moteur Kotlin et sécurité
 ├── README.md                                Présentation, guides et instructions de build
+├── SECURITY.md                              Politique de sécurité offline, FileProvider & XMP
+├── engine/                                  Module Kotlin/JVM pur (100% natif, sans Chaquopy)
+│   └── src/main/kotlin/com/stealzalut/engine/
+│       ├── color/                           Oklab, CIE Lab, RgbSpaces (sRGB/P3/AdobeRGB/Rec709)
+│       ├── io/                              Contrat ImageIoAdapter (DecodedRgbImage, EncodedImageResult)
+│       ├── kotlin/                          KotlinImageEngine & KotlinExportBridge
+│       ├── lut/                             Treillis 3D, LutRefiner (preserveVivid), export .cube
+│       ├── pipeline/                        Pipeline Lightroom non-destructif par bandes
+│       ├── raw/                             Décodeur RAW/DNG pur Kotlin (Malvar-He-Cutler)
+│       ├── spatial/                         Filtres spatiaux & EditorSpatialEffects anti-OOM
+│       └── transfer/                        MKL, HM, Reinhard, Oklab, Ambiance, LookTransfer, Zones
 ├── app/
 │   └── src/
 │       ├── main/
-│       │   ├── python/stealzalut/
-│       │   │   ├── config.py                Constantes système, algorithmes et seuils
-│       │   │   ├── bridge.py                Façade unique JNI/Chaquopy (status: success/error)
-│       │   │   ├── core/
-│       │   │   │   ├── ai_pack.py           Packs d'analyse IA et génération de prompts
-│       │   │   │   ├── ambiance.py          Transfert d'ambiance et teinte par niveau Oklab
-│       │   │   │   ├── auto_edit.py         Analyse optique Rec. 2020 LightCraft
-│       │   │   │   ├── color_card.py        Génération et détection mire ColorChecker
-│       │   │   │   ├── color_space.py       Espaces perceptuels OKLab, CIE LAB, smoothstep
-│       │   │   │   ├── color_transfer.py    Transferts optimaux (MKL, MVGD, Reinhard, HM, Ambiance)
-│       │   │   │   ├── correspondence.py    Calcul des flux de correspondances entre zones
-│       │   │   │   ├── lightroom_color.py   Moteur de virage partiel et balance des blancs
-│       │   │   │   ├── lightroom_models.py  Structures de données du moteur de développement
-│       │   │   │   ├── lightroom_spatial.py Traitements spatiaux (clarté, netteté, grain)
-│       │   │   │   ├── lut_engine.py        Lattice 3D, interpolation trilinéaire & chunking anti-OOM
-│       │   │   │   ├── lut_export.py        Exportation Adobe .cube 1.0 conforme
-│       │   │   │   ├── matching.py          Appariement optimal de zones colorimétriques
-│       │   │   │   ├── palette.py           Extraction K-means Oklab et calcul de centroïdes
-│       │   │   │   ├── pipeline.py          Moteur Étapes 2 & 3, Baking LUT et masques
-│       │   │   │   ├── preset_manager.py    Gestionnaire de presets v2, migration, duplication, export
-│       │   │   │   ├── raw_decoder.py       Décodage des fichiers négatifs bruts RAW et DNG
-│       │   │   │   ├── recipe.py            Sérialisation et parsing des recettes de gradation v2
-│       │   │   │   ├── regularize.py        Régularisation et contraintes de lissage
-│       │   │   │   ├── spatial_filters.py   Convolutions et filtres spatiaux optimisés
-│       │   │   │   ├── spline_interpolator.py Interpolation par splines cubiques pour courbes
-│       │   │   │   └── zone_transfer.py     Transfert par zones avec overrides utilisateur
-│       │   │   ├── utils/
-│       │   │   │   └── image_io.py          I/O Pillow, préservation EXIF et extraction de palettes
-│       │   │   └── workers/
-│       │   │       ├── export_worker.py     Orchestration baking .cube et export photos HD
-│       │   │       └── transfer_worker.py   Caches LRU double niveau (_RAW_LUT_CACHE, proxy)
+│       │   ├── baseline-prof.txt            Baseline Profiles ART (démarrage à froid < 150 ms)
+│       │   ├── res/xml/                     file_paths.xml restreint, backup_rules.xml, data_extraction_rules.xml
 │       │   └── java/com/stealzalut/mobile/
-│       │       ├── MainActivity.kt              Point d'entrée Android, gestion fenêtres et thèmes
-│       │       ├── StealZaLutApplication.kt     Initialisation application et Chaquopy
+│       │       ├── MainActivity.kt              Point d'entrée Android, Edge-to-Edge, canReadImageUri
+│       │       ├── StealZaLutApplication.kt     Initialisation application & EngineManager.init()
 │       │       ├── core/
 │       │       │   ├── AdaptiveThrottleLatest.kt Régulateur de flux adaptatif anti-clignotement
 │       │       │   ├── AppConstants.kt          Constantes logiques, seuils d'opacité, durées
@@ -316,7 +300,10 @@ StealZaLut_Mobile/
 │       │       │   └── UiText.kt                Encapsulation i18n des chaînes pour ViewModel
 │       │       ├── data/
 │       │       │   ├── bridge/
-│       │       │   │   └── PythonBridgeRepository.kt Façade thread-safe sur pythonDispatcher
+│       │       │   │   └── PythonBridgeRepository.kt Façade thread-safe déléguant à EngineManager
+│       │       │   ├── engine/
+│       │       │   │   ├── AndroidImageIoAdapter.kt Adaptateur Bitmap/EXIF/ColorSpace/ExportMemoryGuard
+│       │       │   │   └── EngineManager.kt     Singleton KotlinImageEngine horizontalement thread-safe
 │       │       │   ├── cache/
 │       │       │   │   └── LruCacheManager.kt   Cache mémoire LRU bitmaps et aperçus
 │       │       │   ├── model/
@@ -377,9 +364,9 @@ StealZaLut_Mobile/
 │       │           │   │   ├── EditorToolbar.kt     Barre d'outils tactile inférieure
 │       │           │   │   ├── EditorTransformPanel.kt Redressement géométrique et perspective
 │       │           │   │   └── EditorViewport.kt    Zone d'aperçu dynamique avec gestes tactiles
-│       │           │   ├── guide/               Centre d'aide & découverte modulaire (12 outils)
+│       │           │   ├── guide/               Centre d'aide & découverte modulaire (17 outils)
 │       │           │   │   ├── FeatureGuideModel.kt Modèle typé (catégories, paramètres, démos)
-│       │           │   │   ├── FeatureGuideRegistry.kt Registre des 12 guides photographiques
+│       │           │   │   ├── FeatureGuideRegistry.kt Registre des 17 guides photographiques
 │       │           │   │   ├── FeatureGuideScreen.kt Écran avec recherche, filtres et fiche détaillée
 │       │           │   │   └── InteractiveBeforeAfterSlider.kt Comparateur tactile interactif
 │       │           │   └── studio/              Studio de gradation par étapes

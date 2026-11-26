@@ -1,11 +1,13 @@
 package com.stealzalut.mobile.core
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToLong
 
@@ -43,17 +45,20 @@ class AdaptiveThrottleLatest<T : Any>(
     private var pendingRequestId: Long = 0L
     private var lastExecutionStartTime = 0L
     private var loopJob: Job? = null
+    private var wakeupSignal: CompletableDeferred<Unit>? = null
 
     /**
-     * Submits a new request. If an execution is in-flight, replaces any pending request
+     * Submits a new request. If an execution is in-flight, replaces any older pending request
      * so that only the latest parameters will be processed next.
      */
     fun submit(request: T): Long {
         val reqId = nextRequestId.incrementAndGet()
         scope.launch {
             mutex.withLock {
-                pendingRequest = request
-                pendingRequestId = reqId
+                if (reqId >= pendingRequestId) {
+                    pendingRequest = request
+                    pendingRequestId = reqId
+                }
                 if (!inFlight) {
                     startProcessingLoopLocked()
                 }
@@ -65,62 +70,84 @@ class AdaptiveThrottleLatest<T : Any>(
     private fun startProcessingLoopLocked() {
         inFlight = true
         loopJob = scope.launch {
-            while (true) {
-                val req: T
-                val reqId: Long
-                val timeToWait: Long
+            try {
+                while (true) {
+                    val wakeup: CompletableDeferred<Unit>?
+                    val timeToWait: Long
 
-                mutex.withLock {
-                    val pReq = pendingRequest
-                    val pId = pendingRequestId
-                    if (pReq == null) {
-                        inFlight = false
-                        return@launch
+                    mutex.withLock {
+                        if (pendingRequest == null) {
+                            inFlight = false
+                            return@launch
+                        }
+                        val elapsedSinceStart = System.currentTimeMillis() - lastExecutionStartTime
+                        timeToWait = (currentIntervalMs - elapsedSinceStart).coerceAtLeast(0L)
+                        wakeup = if (timeToWait > 0L) {
+                            CompletableDeferred<Unit>().also { wakeupSignal = it }
+                        } else {
+                            null
+                        }
                     }
-                    req = pReq
-                    reqId = pId
-                    pendingRequest = null
 
-                    // Throttle: ensure at least currentIntervalMs between consecutive executions
-                    val elapsedSinceStart = System.currentTimeMillis() - lastExecutionStartTime
-                    timeToWait = (currentIntervalMs - elapsedSinceStart).coerceAtLeast(0L)
-                }
-
-                if (timeToWait > 0L) {
-                    delay(timeToWait)
-                }
-
-                lastExecutionStartTime = System.currentTimeMillis()
-                val execTimeMs = try {
-                    execute(req, reqId)
-                } catch (t: Throwable) {
-                    null
-                }
-
-                mutex.withLock {
-                    if (reqId > latestCompletedRequestId) {
-                        latestCompletedRequestId = reqId
+                    if (wakeup != null) {
+                        withTimeoutOrNull(timeToWait) {
+                            wakeup.await()
+                        }
                     }
-                    if (execTimeMs != null && execTimeMs > 0L) {
-                        currentIntervalMs = (execTimeMs * intervalMultiplier).roundToLong()
-                            .coerceIn(minIntervalMs, maxIntervalMs)
+
+                    val req: T
+                    val reqId: Long
+                    mutex.withLock {
+                        wakeupSignal = null
+                        val pReq = pendingRequest
+                        val pId = pendingRequestId
+                        if (pReq == null) {
+                            inFlight = false
+                            return@launch
+                        }
+                        req = pReq
+                        reqId = pId
+                        pendingRequest = null
                     }
-                    // If no new pendingRequest arrived while executing, exit loop
-                    if (pendingRequest == null) {
-                        inFlight = false
-                        return@launch
+
+                    lastExecutionStartTime = System.currentTimeMillis()
+                    val execTimeMs = try {
+                        execute(req, reqId)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        null
+                    }
+
+                    mutex.withLock {
+                        if (reqId > latestCompletedRequestId) {
+                            latestCompletedRequestId = reqId
+                        }
+                        if (execTimeMs != null && execTimeMs > 0L) {
+                            currentIntervalMs = (execTimeMs * intervalMultiplier).roundToLong()
+                                .coerceIn(minIntervalMs, maxIntervalMs)
+                        }
+                        if (pendingRequest == null) {
+                            inFlight = false
+                            return@launch
+                        }
                     }
                 }
+            } finally {
+                // Ensure loop termination leaves state consistent on cancellation
+                wakeupSignal = null
             }
         }
     }
 
     /**
-     * Immediately triggers processing of any pending request (e.g. upon gesture release).
+     * Immediately triggers processing of any pending request (e.g. upon gesture release),
+     * waking any active throttle delay early.
      */
     fun flush() {
         scope.launch {
             mutex.withLock {
+                wakeupSignal?.complete(Unit)
                 if (!inFlight && pendingRequest != null) {
                     startProcessingLoopLocked()
                 }

@@ -53,4 +53,21 @@ class MonotoneCubicSplineTest {
             prevY = y
         }
     }
+
+    @Test
+    fun `handles unsorted duplicate X and NaN safely`() {
+        val messyPoints = listOf(
+            1.0f to 1.0f,
+            0.5f to 0.45f,
+            0.5f to 0.6f,
+            0.0f to 0.0f
+        )
+        val mid = MonotoneCubicSpline.evaluate(messyPoints, 0.5f)
+        assertEquals(0.6f, mid, 1e-4f)
+        assertEquals(0f, MonotoneCubicSpline.evaluate(messyPoints, Float.NaN), 1e-6f)
+
+        val curve = MonotoneCubicSpline.evaluateCurve(messyPoints, steps = 20)
+        assertEquals(21, curve.size)
+        assertTrue(curve.all { (x, y) -> x.isFinite() && y in 0f..1f })
+    }
 }

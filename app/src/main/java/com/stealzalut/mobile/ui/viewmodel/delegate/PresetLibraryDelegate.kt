@@ -295,6 +295,11 @@ class PresetLibraryDelegate(
 
     fun exportCubeFromPreset(preset: ColorimetryPreset, onReadyToSave: (String) -> Unit) {
         if (stateFlow.value.isExportingCube) return
+        val existingCube = preset.cubeFilePath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
+        if (existingCube != null) {
+            onReadyToSave(existingCube.absolutePath)
+            return
+        }
         val refPath = preset.referenceImagePath
         if (refPath == null || !File(refPath).exists()) {
             stateFlow.update { it.copy(errorMessage = UiText.Resource(R.string.err_preset_no_ref)) }

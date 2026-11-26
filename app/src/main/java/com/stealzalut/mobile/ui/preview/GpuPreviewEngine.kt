@@ -126,9 +126,13 @@ data class GpuPreviewDeltas(
                 return false
             }
             if (abs(gradeShadowSat - commGradeShadowSat) >= 1e-4f || abs(gradeShadowLum) >= 1e-4f ||
+                (gradeShadowSat > 1e-4f && abs(gradeShadowHue - commGradeShadowHue) >= 1e-4f) ||
                 abs(gradeMidtoneSat - commGradeMidtoneSat) >= 1e-4f || abs(gradeMidtoneLum) >= 1e-4f ||
+                (gradeMidtoneSat > 1e-4f && abs(gradeMidtoneHue - commGradeMidtoneHue) >= 1e-4f) ||
                 abs(gradeHighlightSat - commGradeHighlightSat) >= 1e-4f || abs(gradeHighlightLum) >= 1e-4f ||
-                abs(gradeGlobalSat - commGradeGlobalSat) >= 1e-4f || abs(gradeGlobalLum) >= 1e-4f) {
+                (gradeHighlightSat > 1e-4f && abs(gradeHighlightHue - commGradeHighlightHue) >= 1e-4f) ||
+                abs(gradeGlobalSat - commGradeGlobalSat) >= 1e-4f || abs(gradeGlobalLum) >= 1e-4f ||
+                (gradeGlobalSat > 1e-4f && abs(gradeGlobalHue - commGradeGlobalHue) >= 1e-4f)) {
                 return false
             }
             if (abs(calibShadowTint) >= 1e-4f || abs(calibRedHue) >= 1e-4f || abs(calibRedSat) >= 1e-4f ||
@@ -158,14 +162,20 @@ data class GpuPreviewDeltas(
                 pointColorSatShift == other.pointColorSatShift &&
                 pointColorLumShift == other.pointColorLumShift &&
                 pointColorRange == other.pointColorRange &&
-                gradeShadowHue == other.gradeShadowHue &&
-                gradeShadowSat == other.gradeShadowSat && gradeShadowLum == other.gradeShadowLum &&
+                gradeShadowHue == other.gradeShadowHue && gradeShadowSat == other.gradeShadowSat &&
+                gradeShadowLum == other.gradeShadowLum &&
+                commGradeShadowHue == other.commGradeShadowHue && commGradeShadowSat == other.commGradeShadowSat &&
                 gradeMidtoneHue == other.gradeMidtoneHue && gradeMidtoneSat == other.gradeMidtoneSat &&
-                gradeMidtoneLum == other.gradeMidtoneLum && gradeHighlightHue == other.gradeHighlightHue &&
-                gradeHighlightSat == other.gradeHighlightSat && gradeHighlightLum == other.gradeHighlightLum &&
+                gradeMidtoneLum == other.gradeMidtoneLum &&
+                commGradeMidtoneHue == other.commGradeMidtoneHue && commGradeMidtoneSat == other.commGradeMidtoneSat &&
+                gradeHighlightHue == other.gradeHighlightHue && gradeHighlightSat == other.gradeHighlightSat &&
+                gradeHighlightLum == other.gradeHighlightLum &&
+                commGradeHighlightHue == other.commGradeHighlightHue && commGradeHighlightSat == other.commGradeHighlightSat &&
                 gradeGlobalHue == other.gradeGlobalHue && gradeGlobalSat == other.gradeGlobalSat &&
-                gradeGlobalLum == other.gradeGlobalLum && gradeBlending == other.gradeBlending &&
-                gradeBalance == other.gradeBalance && calibShadowTint == other.calibShadowTint &&
+                gradeGlobalLum == other.gradeGlobalLum &&
+                commGradeGlobalHue == other.commGradeGlobalHue && commGradeGlobalSat == other.commGradeGlobalSat &&
+                gradeBlending == other.gradeBlending && gradeBalance == other.gradeBalance &&
+                calibShadowTint == other.calibShadowTint &&
                 calibRedHue == other.calibRedHue && calibRedSat == other.calibRedSat &&
                 calibGreenHue == other.calibGreenHue && calibGreenSat == other.calibGreenSat &&
                 calibBlueHue == other.calibBlueHue && calibBlueSat == other.calibBlueSat &&
@@ -195,6 +205,35 @@ data class GpuPreviewDeltas(
         result = 31 * result + curveDarks.hashCode()
         result = 31 * result + curveShadows.hashCode()
         result = 31 * result + hasPointCurve.hashCode()
+        result = 31 * result + gradeShadowHue.hashCode()
+        result = 31 * result + gradeShadowSat.hashCode()
+        result = 31 * result + gradeShadowLum.hashCode()
+        result = 31 * result + commGradeShadowHue.hashCode()
+        result = 31 * result + commGradeShadowSat.hashCode()
+        result = 31 * result + gradeMidtoneHue.hashCode()
+        result = 31 * result + gradeMidtoneSat.hashCode()
+        result = 31 * result + gradeMidtoneLum.hashCode()
+        result = 31 * result + commGradeMidtoneHue.hashCode()
+        result = 31 * result + commGradeMidtoneSat.hashCode()
+        result = 31 * result + gradeHighlightHue.hashCode()
+        result = 31 * result + gradeHighlightSat.hashCode()
+        result = 31 * result + gradeHighlightLum.hashCode()
+        result = 31 * result + commGradeHighlightHue.hashCode()
+        result = 31 * result + commGradeHighlightSat.hashCode()
+        result = 31 * result + gradeGlobalHue.hashCode()
+        result = 31 * result + gradeGlobalSat.hashCode()
+        result = 31 * result + gradeGlobalLum.hashCode()
+        result = 31 * result + commGradeGlobalHue.hashCode()
+        result = 31 * result + commGradeGlobalSat.hashCode()
+        result = 31 * result + gradeBlending.hashCode()
+        result = 31 * result + gradeBalance.hashCode()
+        result = 31 * result + calibShadowTint.hashCode()
+        result = 31 * result + calibRedHue.hashCode()
+        result = 31 * result + calibRedSat.hashCode()
+        result = 31 * result + calibGreenHue.hashCode()
+        result = 31 * result + calibGreenSat.hashCode()
+        result = 31 * result + calibBlueHue.hashCode()
+        result = 31 * result + calibBlueSat.hashCode()
         result = 31 * result + pointColorActive.hashCode()
         result = 31 * result + pointColorHueShift.hashCode()
         result = 31 * result + pointColorSatShift.hashCode()
@@ -581,10 +620,9 @@ object GpuPreviewEngine {
         shader.setFloatUniform("uDeltaCurveDarks", deltas.curveDarks)
         shader.setFloatUniform("uDeltaCurveShadows", deltas.curveShadows)
 
-        // 2b. Point Tone Curves
+        // 2b. Point Tone Curves (reuses cached 256x1 LUT Bitmap to avoid per-frame allocations)
         if (deltas.hasPointCurve) {
-            val lutBmp = createLutBitmap(deltas.pointCurveLutR, deltas.pointCurveLutG, deltas.pointCurveLutB)
-            val lutShader = BitmapShader(lutBmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val lutShader = getPointCurveLutShader(deltas.pointCurveLutR, deltas.pointCurveLutG, deltas.pointCurveLutB)
             shader.setInputShader("uPointCurveLut", lutShader)
             shader.setFloatUniform("uHasPointCurve", 1f)
         } else {
@@ -678,11 +716,21 @@ object GpuPreviewEngine {
         return m
     }
 
+    private val lutShaderLock = Any()
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private var cachedIdentityBitmap: Bitmap? = null
+
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private var cachedIdentityShader: BitmapShader? = null
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun getIdentityLutShader(): BitmapShader {
+    private var cachedPointCurveBitmap: Bitmap? = null
+
+    private val cachedPointCurvePixels = IntArray(256)
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun getIdentityLutShader(): BitmapShader = synchronized(lutShaderLock) {
         val existing = cachedIdentityShader
         if (existing != null) return existing
         val bmp = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888)
@@ -691,22 +739,36 @@ object GpuPreviewEngine {
         }
         bmp.setPixels(pixels, 0, 256, 0, 0, 256, 1)
         val shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        cachedIdentityBitmap = bmp
         cachedIdentityShader = shader
         return shader
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun createLutBitmap(r: FloatArray, g: FloatArray, b: FloatArray): Bitmap {
-        val bmp = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(256)
+    private fun getPointCurveLutShader(r: FloatArray, g: FloatArray, b: FloatArray): BitmapShader = synchronized(lutShaderLock) {
+        val bmp = cachedPointCurveBitmap?.takeIf { !it.isRecycled }
+            ?: Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888).also { cachedPointCurveBitmap = it }
         for (i in 0 until 256) {
             val red = (r[i].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
             val green = (g[i].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
             val blue = (b[i].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-            pixels[i] = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
+            cachedPointCurvePixels[i] = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
         }
-        bmp.setPixels(pixels, 0, 256, 0, 0, 256, 1)
-        return bmp
+        bmp.setPixels(cachedPointCurvePixels, 0, 256, 0, 0, 256, 1)
+        return BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    }
+
+    /**
+     * Recycles cached native LUT bitmaps when the preview engine is torn down.
+     */
+    fun releaseResources() = synchronized(lutShaderLock) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            cachedIdentityShader = null
+            cachedIdentityBitmap?.takeIf { !it.isRecycled }?.recycle()
+            cachedIdentityBitmap = null
+            cachedPointCurveBitmap?.takeIf { !it.isRecycled }?.recycle()
+            cachedPointCurveBitmap = null
+        }
     }
 
     /**
@@ -923,6 +985,18 @@ object GpuPreviewEngine {
             g = (g + (deltas.shadows / 100f) * 0.30f * sw * (1f - g)).coerceIn(0f, 1f)
             b = (b + (deltas.shadows / 100f) * 0.30f * sw * (1f - b)).coerceIn(0f, 1f)
         }
+        if (abs(deltas.whites) > 1e-4f) {
+            val wWeight = smoothstep(0.7f, 1.0f, luma).pow(2.0f)
+            r = (r + (deltas.whites / 100f) * 0.25f * wWeight * (1f - r)).coerceIn(0f, 1f)
+            g = (g + (deltas.whites / 100f) * 0.25f * wWeight * (1f - g)).coerceIn(0f, 1f)
+            b = (b + (deltas.whites / 100f) * 0.25f * wWeight * (1f - b)).coerceIn(0f, 1f)
+        }
+        if (abs(deltas.blacks) > 1e-4f) {
+            val bWeight = (1f - smoothstep(0.0f, 0.3f, luma)).pow(2.0f)
+            r = (r + (deltas.blacks / 100f) * 0.25f * bWeight * r).coerceIn(0f, 1f)
+            g = (g + (deltas.blacks / 100f) * 0.25f * bWeight * g).coerceIn(0f, 1f)
+            b = (b + (deltas.blacks / 100f) * 0.25f * bWeight * b).coerceIn(0f, 1f)
+        }
 
         // 6. Vibrance & Saturation
         if (abs(deltas.vibrance) > 1e-4f || abs(deltas.saturation) > 1e-4f) {
@@ -1053,6 +1127,16 @@ object GpuPreviewEngine {
         r = (r + gradeR * r * (1f - r) * 4f).coerceIn(0f, 1f)
         g = (g + gradeG * g * (1f - g) * 4f).coerceIn(0f, 1f)
         b = (b + gradeB * b * (1f - b) * 4f).coerceIn(0f, 1f)
+
+        val gradeLumDelta = (gwShad * (deltas.gradeShadowLum / 100f) * 0.3f) +
+            (gwMid * (deltas.gradeMidtoneLum / 100f) * 0.3f) +
+            (gwHigh * (deltas.gradeHighlightLum / 100f) * 0.3f) +
+            ((deltas.gradeGlobalLum / 100f) * 0.25f)
+        if (abs(gradeLumDelta) > 1e-6f) {
+            r = (r + gradeLumDelta * r * (1f - r) * 2.5f).coerceIn(0f, 1f)
+            g = (g + gradeLumDelta * g * (1f - g) * 2.5f).coerceIn(0f, 1f)
+            b = (b + gradeLumDelta * b * (1f - b) * 2.5f).coerceIn(0f, 1f)
+        }
 
         // 9. Effects (Vignette)
         if (abs(deltas.vignette) > 1e-4f) {

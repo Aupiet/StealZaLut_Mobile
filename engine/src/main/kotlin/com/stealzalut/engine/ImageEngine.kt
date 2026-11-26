@@ -52,7 +52,8 @@ interface ZoneBridge {
         width: Int,
         height: Int,
         zoneCount: Int,
-        userOverrides: Map<Int, Int>?
+        userOverrides: Map<Int, Int>?,
+        zoneWeights: Map<Int, Float>? = null
     ): FloatArray
 }
 

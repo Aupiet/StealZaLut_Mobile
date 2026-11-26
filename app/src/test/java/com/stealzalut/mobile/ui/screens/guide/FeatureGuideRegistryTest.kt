@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test
 class FeatureGuideRegistryTest {
 
     @Test
-    fun `registry contains 15 photographic and 3D LUT tools`() {
-        assertEquals(15, FeatureGuideRegistry.items.size)
+    fun `registry contains 17 photographic and 3D LUT tools`() {
+        assertEquals(17, FeatureGuideRegistry.items.size)
     }
 
     @Test

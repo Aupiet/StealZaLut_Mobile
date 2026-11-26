@@ -24,6 +24,8 @@ object AppConstants {
     const val SKIN_PROTECTION_DEFAULT: Float = 0.0f
     const val SMOOTH_SIGMA_DEFAULT: Float = 0.0f
     const val NEUTRAL_LOCK_DEFAULT: Float = 0.0f
+    const val PRESERVE_VIVID_DEFAULT: Float = 0.0f
+    const val DEFAULT_EXPORT_COLOR_SPACE: String = "srgb"
 
     // --- Zoom & Pan (Double View Comparison) ---
     const val ZOOM_SCALE_MIN: Float = 1.0f

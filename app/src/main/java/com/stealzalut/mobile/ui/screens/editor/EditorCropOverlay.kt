@@ -146,9 +146,9 @@ object CropPhysics {
 
         val maxWCenter = min(cx, 1f - cx) * 2f
         val maxHCenter = min(cy, 1f - cy) * 2f
-        val maxW = min(maxWCenter, maxHCenter / k)
+        val maxW = min(maxWCenter, maxHCenter / k).coerceAtLeast(1e-4f)
 
-        var targetW = max(curW, curH / k).coerceIn(0.05f, maxW)
+        var targetW = max(curW, curH / k).coerceIn(min(0.05f, maxW), maxW)
         var targetH = targetW * k
 
         if (targetH > maxHCenter) {
@@ -340,8 +340,8 @@ object CropPhysics {
                 bottom = newT + newH
             )
         } else {
-            val maxW = min(1.0f, 1.0f / k)
-            var newW = (curW * scale).coerceIn(minDim, maxW)
+            val maxW = min(1.0f, 1.0f / k).coerceAtLeast(1e-4f)
+            var newW = (curW * scale).coerceIn(min(minDim, maxW), maxW)
             var newH = newW * k
 
             val anchorX = if (centroidX in crop.left..crop.right) centroidX else (crop.left + curW / 2f)
@@ -391,61 +391,61 @@ object CropPhysics {
             }
             DragHandle.BOTTOM_RIGHT -> {
                 if (k == null) {
-                    val newR = (crop.right + dx).coerceIn(crop.left + minDim, 1f)
-                    val newB = (crop.bottom + dy).coerceIn(crop.top + minDim, 1f)
+                    val newR = (crop.right + dx).coerceIn(min(crop.left + minDim, 1f), 1f)
+                    val newB = (crop.bottom + dy).coerceIn(min(crop.top + minDim, 1f), 1f)
                     crop.copy(right = newR, bottom = newB)
                 } else {
-                    val maxW = min(1f - crop.left, (1f - crop.top) / k)
-                    val targetW = (crop.right + dx - crop.left).coerceIn(minDim, maxW)
+                    val maxW = min(1f - crop.left, (1f - crop.top) / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right + dx - crop.left).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(right = crop.left + targetW, bottom = crop.top + targetH)
                 }
             }
             DragHandle.TOP_LEFT -> {
                 if (k == null) {
-                    val newL = (crop.left + dx).coerceIn(0f, crop.right - minDim)
-                    val newT = (crop.top + dy).coerceIn(0f, crop.bottom - minDim)
+                    val newL = (crop.left + dx).coerceIn(0f, max(0f, crop.right - minDim))
+                    val newT = (crop.top + dy).coerceIn(0f, max(0f, crop.bottom - minDim))
                     crop.copy(left = newL, top = newT)
                 } else {
-                    val maxW = min(crop.right, crop.bottom / k)
-                    val targetW = (crop.right - (crop.left + dx)).coerceIn(minDim, maxW)
+                    val maxW = min(crop.right, crop.bottom / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right - (crop.left + dx)).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(left = crop.right - targetW, top = crop.bottom - targetH)
                 }
             }
             DragHandle.TOP_RIGHT -> {
                 if (k == null) {
-                    val newR = (crop.right + dx).coerceIn(crop.left + minDim, 1f)
-                    val newT = (crop.top + dy).coerceIn(0f, crop.bottom - minDim)
+                    val newR = (crop.right + dx).coerceIn(min(crop.left + minDim, 1f), 1f)
+                    val newT = (crop.top + dy).coerceIn(0f, max(0f, crop.bottom - minDim))
                     crop.copy(right = newR, top = newT)
                 } else {
-                    val maxW = min(1f - crop.left, crop.bottom / k)
-                    val targetW = (crop.right + dx - crop.left).coerceIn(minDim, maxW)
+                    val maxW = min(1f - crop.left, crop.bottom / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right + dx - crop.left).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(right = crop.left + targetW, top = crop.bottom - targetH)
                 }
             }
             DragHandle.BOTTOM_LEFT -> {
                 if (k == null) {
-                    val newL = (crop.left + dx).coerceIn(0f, crop.right - minDim)
-                    val newB = (crop.bottom + dy).coerceIn(0f, crop.bottom - minDim)
+                    val newL = (crop.left + dx).coerceIn(0f, max(0f, crop.right - minDim))
+                    val newB = (crop.bottom + dy).coerceIn(min(crop.top + minDim, 1f), 1f)
                     crop.copy(left = newL, bottom = newB)
                 } else {
-                    val maxW = min(crop.right, (1f - crop.top) / k)
-                    val targetW = (crop.right - (crop.left + dx)).coerceIn(minDim, maxW)
+                    val maxW = min(crop.right, (1f - crop.top) / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right - (crop.left + dx)).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(left = crop.right - targetW, bottom = crop.top + targetH)
                 }
             }
             DragHandle.LEFT_EDGE -> {
                 if (k == null) {
-                    val newL = (crop.left + dx).coerceIn(0f, crop.right - minDim)
+                    val newL = (crop.left + dx).coerceIn(0f, max(0f, crop.right - minDim))
                     crop.copy(left = newL)
                 } else {
                     val centerV = (crop.top + crop.bottom) / 2f
                     val maxHByCenter = min(centerV, 1f - centerV) * 2f
-                    val maxW = min(crop.right, maxHByCenter / k)
-                    val targetW = (crop.right - (crop.left + dx)).coerceIn(minDim, maxW)
+                    val maxW = min(crop.right, maxHByCenter / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right - (crop.left + dx)).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(
                         left = crop.right - targetW,
@@ -456,13 +456,13 @@ object CropPhysics {
             }
             DragHandle.RIGHT_EDGE -> {
                 if (k == null) {
-                    val newR = (crop.right + dx).coerceIn(crop.left + minDim, 1f)
+                    val newR = (crop.right + dx).coerceIn(min(crop.left + minDim, 1f), 1f)
                     crop.copy(right = newR)
                 } else {
                     val centerV = (crop.top + crop.bottom) / 2f
                     val maxHByCenter = min(centerV, 1f - centerV) * 2f
-                    val maxW = min(1f - crop.left, maxHByCenter / k)
-                    val targetW = (crop.right + dx - crop.left).coerceIn(minDim, maxW)
+                    val maxW = min(1f - crop.left, maxHByCenter / k).coerceAtLeast(1e-4f)
+                    val targetW = (crop.right + dx - crop.left).coerceIn(min(minDim, maxW), maxW)
                     val targetH = targetW * k
                     crop.copy(
                         right = crop.left + targetW,
@@ -473,13 +473,13 @@ object CropPhysics {
             }
             DragHandle.TOP_EDGE -> {
                 if (k == null) {
-                    val newT = (crop.top + dy).coerceIn(0f, crop.bottom - minDim)
+                    val newT = (crop.top + dy).coerceIn(0f, max(0f, crop.bottom - minDim))
                     crop.copy(top = newT)
                 } else {
                     val centerU = (crop.left + crop.right) / 2f
                     val maxWByCenter = min(centerU, 1f - centerU) * 2f
-                    val maxH = min(crop.bottom, maxWByCenter * k)
-                    val targetH = (crop.bottom - (crop.top + dy)).coerceIn(minDim * k, maxH)
+                    val maxH = min(crop.bottom, maxWByCenter * k).coerceAtLeast(1e-4f)
+                    val targetH = (crop.bottom - (crop.top + dy)).coerceIn(min(minDim * k, maxH), maxH)
                     val targetW = targetH / k
                     crop.copy(
                         top = crop.bottom - targetH,
@@ -490,13 +490,13 @@ object CropPhysics {
             }
             DragHandle.BOTTOM_EDGE -> {
                 if (k == null) {
-                    val newB = (crop.bottom + dy).coerceIn(crop.top + minDim, 1f)
+                    val newB = (crop.bottom + dy).coerceIn(min(crop.top + minDim, 1f), 1f)
                     crop.copy(bottom = newB)
                 } else {
                     val centerU = (crop.left + crop.right) / 2f
                     val maxWByCenter = min(centerU, 1f - centerU) * 2f
-                    val maxH = min(1f - crop.top, maxWByCenter * k)
-                    val targetH = (crop.bottom + dy - crop.top).coerceIn(minDim * k, maxH)
+                    val maxH = min(1f - crop.top, maxWByCenter * k).coerceAtLeast(1e-4f)
+                    val targetH = (crop.bottom + dy - crop.top).coerceIn(min(minDim * k, maxH), maxH)
                     val targetW = targetH / k
                     crop.copy(
                         bottom = crop.top + targetH,

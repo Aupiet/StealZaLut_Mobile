@@ -233,6 +233,36 @@ object FeatureGuideRegistry {
                 FeatureParam(R.string.guide_lattice_p2_name, R.string.guide_lattice_p2_desc)
             ),
             demoType = FeatureDemoType.LUT_LATTICE
+        ),
+
+        // 16. Look Transfer (Oklab Tone Curve + 3D Transport + Preserve Vivid)
+        FeatureGuideItem(
+            id = "look_transfer",
+            titleRes = R.string.guide_look_title,
+            shortDescRes = R.string.guide_look_desc,
+            detailedExplanationRes = R.string.guide_look_detail,
+            category = FeatureCategory.LUTS,
+            iconProvider = { it.actionAutoEdit },
+            keyParameters = listOf(
+                FeatureParam(R.string.guide_look_p1_name, R.string.guide_look_p1_desc),
+                FeatureParam(R.string.guide_look_p2_name, R.string.guide_look_p2_desc)
+            ),
+            demoType = FeatureDemoType.LUT_ALGORITHMS
+        ),
+
+        // 17. Wide-Gamut Output Color Spaces (sRGB, Display P3, Adobe RGB, Rec.709)
+        FeatureGuideItem(
+            id = "color_spaces",
+            titleRes = R.string.guide_spaces_title,
+            shortDescRes = R.string.guide_spaces_desc,
+            detailedExplanationRes = R.string.guide_spaces_detail,
+            category = FeatureCategory.LUTS,
+            iconProvider = { it.toolColorGrading },
+            keyParameters = listOf(
+                FeatureParam(R.string.guide_spaces_p1_name, R.string.guide_spaces_p1_desc),
+                FeatureParam(R.string.guide_spaces_p2_name, R.string.guide_spaces_p2_desc)
+            ),
+            demoType = FeatureDemoType.LUT_EXPORT
         )
     ).toPersistentList()
 

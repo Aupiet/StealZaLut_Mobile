@@ -82,6 +82,7 @@ data class StealZaLutUiState(
     val skinProtection: Float = AppConstants.SKIN_PROTECTION_DEFAULT,
     val smoothSigma: Float = AppConstants.SMOOTH_SIGMA_DEFAULT,
     val neutralLock: Float = AppConstants.NEUTRAL_LOCK_DEFAULT,
+    val preserveVivid: Float = AppConstants.PRESERVE_VIVID_DEFAULT,
     val lutSize: LutSize = LutSize.STANDARD,
 
     val isProcessingPreview: Boolean = false,
@@ -217,7 +218,7 @@ data class StealZaLutUiState(
     // 3. PROFIL & BIBLIOTHÈQUE
     // ========================================================================
     val savedImages: ImmutableList<SavedGradedImage> = persistentListOf(),
-    val profileSelectedTab: Int = 0, // 0 = Photos, 1 = Thèmes / Presets
+    val profileSelectedTab: Int = 0, // 0 = Galerie, 1 = Presets, 2 = Récents
     val selectedDetailImage: SavedGradedImage? = null,
 
     // ========================================================================
@@ -225,6 +226,7 @@ data class StealZaLutUiState(
     // ========================================================================
     val settings: AppSettings = AppSettings(),
     val cacheSizeMb: Double = 0.0,
+    val recentCacheSizeMb: Double = 0.0,
     val currentLanguageTag: String = "en",
 
     // Feedback

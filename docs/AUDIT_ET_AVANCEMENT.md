@@ -59,9 +59,9 @@ flowchart LR
 
 | Sévérité | Fichier | Problème identifié | Correctif appliqué |
 | :---: | :--- | :--- | :--- |
-| **CRITIQUE** | [`PythonRuntime.kt`](../app/src/main/java/com/stealzalut/mobile/data/bridge/PythonRuntime.kt) | `warmUp()` importait `python.getModule("color_matcher")`, supprimé lors de QW-1 $\to$ `ModuleNotFoundError` au démarrage à froid, court-circuitant le préchargement de `stealzalut.bridge`. | Ligne `color_matcher` supprimée ; KDoc de [`StealZaLutApplication.kt`](../app/src/main/java/com/stealzalut/mobile/StealZaLutApplication.kt) aligné. |
+| **CRITIQUE** | `PythonRuntime.kt` *(supprimé avec Chaquopy)* | `warmUp()` importait `python.getModule("color_matcher")`, supprimé lors de QW-1 $\to$ `ModuleNotFoundError` au démarrage à froid, court-circuitant le préchargement de `stealzalut.bridge`. | Ligne `color_matcher` supprimée ; KDoc de [`StealZaLutApplication.kt`](../app/src/main/java/com/stealzalut/mobile/StealZaLutApplication.kt) aligné. |
 | **HAUTE** | [`MainActivity.kt`](../app/src/main/java/com/stealzalut/mobile/MainActivity.kt) | `canReadImageUri()` acceptait n'importe quel URI `file://` via `ACTION_SEND`/`ACTION_EDIT`, exposant l'app à un vol de fichier interne (*Intent URI File Theft*) vers `applicationInfo.dataDir`. | Vérification du chemin canonique bloquant tout accès `file://` dans `applicationInfo.dataDir` + contrôle `canRead()`. |
-| **MOYENNE** | [`ai_pack.py`](../app/src/main/python/stealzalut/core/ai_pack.py), [`recipe.py`](../app/src/main/python/stealzalut/core/recipe.py) | Présence d'un BOM UTF-8 (`U+FEFF`) en tête de fichier, provoquant une `SyntaxError` dans `ast.parse()` et certains linters Python. | BOM UTF-8 supprimé sur les deux fichiers. |
+| **MOYENNE** | `ai_pack.py`, `recipe.py` *(supprimés avec Chaquopy)* | Présence d'un BOM UTF-8 (`U+FEFF`) en tête de fichier, provoquant une `SyntaxError` dans `ast.parse()` et certains linters Python. | BOM UTF-8 supprimé sur les deux fichiers. |
 | **MOYENNE** | [`GateG0BenchmarkTest.kt`](../engine/src/test/kotlin/com/stealzalut/engine/benchmark/GateG0BenchmarkTest.kt) | 0 assertion : le test passait même en cas de corruption numérique ou de régression majeure de performance. | Assertions d'intégrité (LUT identité bit-exacte, flou uniforme) et de garde-fous de latence ajoutées. |
 
 ### 2.2 Failles potentielles et dettes techniques restantes

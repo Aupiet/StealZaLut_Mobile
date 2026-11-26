@@ -268,7 +268,10 @@ object AppThemes {
             toneCurveRed = ColorPrimitives.ToneCurveRed,
             toneCurveGreen = ColorPrimitives.ToneCurveGreen,
             toneCurveBlue = ColorPrimitives.ToneCurveBlue,
-            toneCurveRgb = ColorPrimitives.DarkroomBlackLight
+            toneCurveRgb = ColorPrimitives.DarkroomBlackLight,
+            slotAAccent = Color(0xFF007A8C),
+            onSlotAAccent = Color.White,
+            slotAContainer = Color(0xFFE0F7FA)
         )
     )
 

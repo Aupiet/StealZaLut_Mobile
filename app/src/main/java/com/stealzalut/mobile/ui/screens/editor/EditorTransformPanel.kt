@@ -70,6 +70,7 @@ fun EditorTransformPanel(
             title = stringResource(R.string.slider_scale),
             value = (transform.scale - 50.0f) / 100.0f,
             onValueChange = { newVal -> onUpdateTransform { it.copy(scale = 50.0f + newVal * 100.0f) } },
+            defaultValue = 0.5f,
             min = 0.0f,
             max = 1.0f,
             step = 0.02f,

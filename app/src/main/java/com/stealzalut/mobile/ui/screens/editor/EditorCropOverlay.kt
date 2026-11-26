@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.stealzalut.mobile.ui.theme.icons
 import androidx.compose.material3.Button
@@ -32,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,16 +50,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.CropRegion
-import com.stealzalut.mobile.ui.components.SzlBipolarSlider
+import com.stealzalut.mobile.ui.components.SzlTactileChip
+import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.szlColors
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -532,7 +538,8 @@ fun EditorCropOverlay(
     onApplyCrop: (() -> Unit)? = null,
     onRotate90: (() -> Unit)? = null,
     onResetCrop: (() -> Unit)? = null,
-    onTransformImage: ((zoom: Float, pan: Offset) -> Unit)? = null
+    onTransformImage: ((zoom: Float, pan: Offset) -> Unit)? = null,
+    showFloatingActionBar: Boolean = false
 ) {
     val cropOverlayColor = MaterialTheme.szlColors.cropOverlay
     val cropHandleColor = MaterialTheme.szlColors.cropHandle
@@ -553,9 +560,9 @@ fun EditorCropOverlay(
     var lastTapPos by remember { mutableStateOf(Offset.Zero) }
 
     val gridAlpha by animateFloatAsState(
-        targetValue = if (isInteracting) 1.0f else 0.0f,
+        targetValue = if (isInteracting) 1.0f else 0.45f,
         animationSpec = tween(durationMillis = 180),
-        label = "cropGridAlpha"
+        label = "cropGridAlpha" // GUARD_ALLOW
     )
 
     Box(
@@ -822,101 +829,98 @@ fun EditorCropOverlay(
             }
         }
 
-        // Floating Top Confirmation Bar: Cancel | Rotate 90° | Reset | Apply
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = AppDimens.SpacingNormal)
-                .padding(horizontal = AppDimens.SpacingSmall),
-            shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-            border = androidx.compose.foundation.BorderStroke(
-                AppDimens.BorderThin,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-            )
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+        // Optional Floating Top Confirmation Bar (legacy callers)
+        if (showFloatingActionBar) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = AppDimens.SpacingNormal)
+                    .padding(horizontal = AppDimens.SpacingSmall),
+                shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                border = androidx.compose.foundation.BorderStroke(
+                    AppDimens.BorderThin,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                )
             ) {
-                // Cancel button
-                IconButton(
-                    onClick = { onCancelCrop?.invoke() },
-                    modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                Row(
+                    modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                 ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionClose,
-                        contentDescription = stringResource(R.string.crop_cancel),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(AppDimens.IconMedium)
-                    )
-                }
-
-                // Current Zoom Factor Badge
-                val topZoom = CropPhysics.computeCurrentZoom(cropRegion)
-                Surface(
-                    shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingMicro)
-                ) {
-                    Text(
-                        text = String.format(Locale.US, "%.1fx", topZoom),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingExtraSmall)
-                    )
-                }
-
-                // Rotate 90° button
-                IconButton(
-                    onClick = { onRotate90?.invoke() },
-                    modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionRotate,
-                        contentDescription = stringResource(R.string.crop_rotate_90),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(AppDimens.IconMedium)
-                    )
-                }
-
-                // Reset button
-                IconButton(
-                    onClick = { onResetCrop?.invoke() },
-                    modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionReset,
-                        contentDescription = stringResource(R.string.crop_reset),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppDimens.IconMedium)
-                    )
-                }
-
-                // Apply button
-                Button(
-                    onClick = { onApplyCrop?.invoke() },
-                    shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onCancelCrop?.invoke() },
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                    ) {
                         Icon(
-                            imageVector = MaterialTheme.icons.statusCheck,
-                            contentDescription = null,
-                            modifier = Modifier.size(AppDimens.IconSmall)
+                            imageVector = MaterialTheme.icons.actionClose,
+                            contentDescription = stringResource(R.string.crop_cancel),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(AppDimens.IconMedium)
                         )
-                        Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
+                    }
+
+                    val topZoom = CropPhysics.computeCurrentZoom(cropRegion)
+                    Surface(
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.padding(horizontal = AppDimens.SpacingMicro)
+                    ) {
                         Text(
-                            text = stringResource(R.string.crop_apply),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            text = String.format(Locale.US, "%.1fx", topZoom),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingExtraSmall)
                         )
+                    }
+
+                    IconButton(
+                        onClick = { onRotate90?.invoke() },
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                    ) {
+                        Icon(
+                            imageVector = MaterialTheme.icons.actionRotate,
+                            contentDescription = stringResource(R.string.crop_rotate_90),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(AppDimens.IconMedium)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onResetCrop?.invoke() },
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                    ) {
+                        Icon(
+                            imageVector = MaterialTheme.icons.actionReset,
+                            contentDescription = stringResource(R.string.crop_reset),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(AppDimens.IconMedium)
+                        )
+                    }
+
+                    Button(
+                        onClick = { onApplyCrop?.invoke() },
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = MaterialTheme.icons.statusCheck,
+                                contentDescription = null,
+                                modifier = Modifier.size(AppDimens.IconSmall)
+                            )
+                            Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
+                            Text(
+                                text = stringResource(R.string.crop_apply),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -925,7 +929,7 @@ fun EditorCropOverlay(
 }
 
 /**
- * Bottom drawer panel controls for Aspect Ratio selection, Horizon Straightening, and Reset.
+ * V10 Crop Panel with tactile ratio chips (>= 48dp), 90° rotate, and graduated horizon angle dial.
  */
 @Composable
 fun EditorCropPanel(
@@ -939,122 +943,203 @@ fun EditorCropPanel(
     onCropFinished: (() -> Unit)? = null,
     onRotate90: (() -> Unit)? = null
 ) {
-    var currentAngle by remember { mutableFloatStateOf(cropRegion.angle) }
+    var currentAngle by remember(cropRegion.angle) { mutableFloatStateOf(cropRegion.angle) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(AppDimens.SpacingMedium),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+            .padding(vertical = AppDimens.SpacingSmall),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
     ) {
-        // Ratio Pills Row with Reset and Rotate 90°
         val ratioScrollState = androidx.compose.foundation.rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(ratioScrollState),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Reset Crop button
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusFull),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = AppDimens.CropButtonMinWidth, minHeight = AppDimens.MinInteractiveTarget)
-                    .clickable {
-                        onRatioChange(CropAspectRatio.ORIGINAL)
-                        currentAngle = 0.0f
-                        onCropRegionChange(CropRegion())
-                        onCropFinished?.invoke()
-                    }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.crop_reset),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall)
-                    )
-                }
-            }
+            SzlTactileChip(
+                label = "90°", // GUARD_ALLOW
+                selected = false,
+                useMonoFont = true,
+                onClick = { onRotate90?.invoke() }
+            )
 
-            // Rotate 90° button
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusFull),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = AppDimens.CropButtonMinWidth, minHeight = AppDimens.MinInteractiveTarget)
-                    .clickable {
-                        onRotate90?.invoke()
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionRotate,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppDimens.IconSmall)
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
-                    Text(
-                        text = "90°",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Predefined Aspect Ratio Pills
             CropAspectRatio.entries.forEach { ratio ->
                 val isSelected = selectedRatio == ratio
+                SzlTactileChip(
+                    label = stringResource(ratio.labelRes),
+                    selected = isSelected,
+                    onClick = {
+                        onRatioChange(ratio)
+                        val adapted = CropPhysics.adaptCropToRatio(cropRegion, ratio, imageWidth, imageHeight)
+                        onCropRegionChange(adapted.copy(angle = currentAngle))
+                        onCropFinished?.invoke()
+                    }
+                )
+            }
+        }
+
+        CropAngleDial(
+            title = stringResource(R.string.crop_straighten_title),
+            angle = currentAngle,
+            onAngleChange = { angle ->
+                currentAngle = angle
+                onCropRegionChange(cropRegion.copy(angle = angle))
+            },
+            onAngleChangeFinished = onCropFinished
+        )
+    }
+}
+
+@Composable
+private fun CropAngleDial(
+    title: String,
+    angle: Float,
+    onAngleChange: (Float) -> Unit,
+    onAngleChangeFinished: (() -> Unit)? = null
+) {
+    val haptic = LocalHapticFeedback.current
+    val monoFont = LocalFontSpec.current.mono
+    val isModified = abs(angle) > 0.05f
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val zeroTickColor = MaterialTheme.colorScheme.onSurface
+    val latestAngle by rememberUpdatedState(angle)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isModified) FontWeight.Bold else FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(AppDimens.CornerRadiusFull),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = AppDimens.CropButtonMinWidth, minHeight = AppDimens.MinInteractiveTarget)
-                        .clickable {
-                            onRatioChange(ratio)
-                            // Non-destructive adaptation around current framing center
-                            val adapted = CropPhysics.adaptCropToRatio(cropRegion, ratio, imageWidth, imageHeight)
-                            onCropRegionChange(adapted.copy(angle = currentAngle))
-                            onCropFinished?.invoke()
-                        }
+                    shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
+                    color = if (isModified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(ratio.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall)
+                    Text(
+                        text = String.format(Locale.US, "%+.1f°", angle),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = monoFont,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isModified) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            horizontal = AppDimens.SpacingMedium,
+                            vertical = AppDimens.SpacingMicro
                         )
+                    )
+                }
+
+                if (isModified) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAngleChange(0f)
+                            onAngleChangeFinished?.invoke()
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(
+                            AppDimens.BorderThin,
+                            MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(AppDimens.SliderResetButtonSize)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = MaterialTheme.icons.actionClose,
+                                contentDescription = stringResource(R.string.editor_slider_reset_desc, title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(AppDimens.IconMicro)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Straighten Slider (-45° to +45°)
-        SzlBipolarSlider(
-            title = stringResource(R.string.crop_straighten_title),
-            value = currentAngle,
-            onValueChange = { angle ->
-                currentAngle = angle
-                onCropRegionChange(cropRegion.copy(angle = angle))
-            },
-            min = -45.0f,
-            max = 45.0f,
-            defaultValue = 0.0f,
-            onValueChangeFinished = onCropFinished,
-            unit = stringResource(R.string.unit_degrees)
-        )
+        Surface(
+            shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(
+                AppDimens.BorderThin,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppDimens.CropDialHeight)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onAngleChange(0f)
+                                onAngleChangeFinished?.invoke()
+                            }
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { onAngleChangeFinished?.invoke() },
+                            onDragCancel = { onAngleChangeFinished?.invoke() }
+                        ) { _, dragAmount ->
+                            val degreesPerPx = 90f / size.width.coerceAtLeast(1)
+                            val next = (latestAngle - dragAmount * degreesPerPx * 0.7f).coerceIn(-45f, 45f)
+                            if ((latestAngle < 0f && next >= 0f) || (latestAngle > 0f && next <= 0f)) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onAngleChange(next)
+                        }
+                    }
+            ) {
+                val centerX = size.width / 2f
+                val bottomY = size.height - AppDimens.SpacingExtraSmall.toPx()
+                val shortH = AppDimens.CropDialTickShort.toPx()
+                val tallH = AppDimens.CropDialTickTall.toPx()
+                val pxPerDegree = size.width / 36f
+
+                for (deg in -45..45 step 2) {
+                    val x = centerX + (deg - angle) * pxPerDegree
+                    if (x in 0f..size.width) {
+                        val isMajor = deg % 10 == 0
+                        val tickH = if (isMajor) tallH else shortH
+                        drawLine(
+                            color = if (deg == 0) zeroTickColor else tickColor,
+                            start = Offset(x, bottomY - tickH),
+                            end = Offset(x, bottomY),
+                            strokeWidth = if (isMajor) AppDimens.BorderMedium.toPx() else AppDimens.BorderThin.toPx()
+                        )
+                    }
+                }
+
+                // Fixed center amber needle
+                drawLine(
+                    color = primaryColor,
+                    start = Offset(centerX, AppDimens.SpacingMicro.toPx()),
+                    end = Offset(centerX, size.height - AppDimens.SpacingMicro.toPx()),
+                    strokeWidth = AppDimens.BorderThick.toPx()
+                )
+            }
+        }
     }
 }

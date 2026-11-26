@@ -83,6 +83,20 @@ fun ApplyThemeScreen(
             }
         }
 
+        LaunchedEffect(liveState.sourceBitmap, uiState.pendingStudioCubePath) {
+            val pendingCube = uiState.pendingStudioCubePath
+            if (liveState.sourceBitmap != null && uiState.isReEditingLutFromEditor) {
+                if (!pendingCube.isNullOrBlank()) {
+                    liveViewModel.loadExternalCubeForReEdit(
+                        cubePath = pendingCube,
+                        label = uiState.pendingStudioCubeName ?: context.getString(R.string.studio_live_title),
+                        initialIntensity = uiState.step2Intensity
+                    )
+                }
+                viewModel.consumePendingStudioCube()
+            }
+        }
+
         val handleBackNavigation = {
             when (
                 resolveStudioBackAction(
@@ -134,7 +148,11 @@ fun ApplyThemeScreen(
                         onClick = {
                             showExitStudioConfirmDialog = false
                             liveViewModel.resetSession()
-                            viewModel.resetWizard()
+                            if (uiState.isReEditingLutFromEditor) {
+                                viewModel.cancelReEditLutInStudio()
+                            } else {
+                                viewModel.resetWizard()
+                            }
                         }
                     ) {
                         Text(stringResource(R.string.studio_exit_dialog_confirm))
@@ -292,11 +310,20 @@ fun ApplyThemeScreen(
                         ?: context.getString(R.string.studio_live_title)
                     liveViewModel.exportCubeFromActiveLut(liveState.exportColorSpaceKey) { cubePath ->
                         liveViewModel.closeExportSheet()
-                        viewModel.setEditorSourceImage(srcUri)
-                        viewModel.setEditorCustomLut(Uri.fromFile(File(cubePath)), activeLabel)
-                        liveViewModel.resetSession()
-                        viewModel.resetWizard()
-                        viewModel.navigateTo(AppDestination.EDITOR)
+                        if (uiState.isReEditingLutFromEditor) {
+                            liveViewModel.resetSession()
+                            viewModel.returnFromStudioToEditorWithLut(
+                                cubePath = cubePath,
+                                lutName = activeLabel,
+                                intensity = liveState.intensity
+                            )
+                        } else {
+                            viewModel.setEditorSourceImage(srcUri)
+                            viewModel.setEditorCustomLut(Uri.fromFile(File(cubePath)), activeLabel)
+                            liveViewModel.resetSession()
+                            viewModel.resetWizard()
+                            viewModel.navigateTo(AppDestination.EDITOR)
+                        }
                     }
                 },
                 onShareCube = {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,6 +19,7 @@ import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.LensBlurModel
 import com.stealzalut.mobile.ui.components.SzlSlider
+import com.stealzalut.mobile.ui.components.SzlTactileChip
 
 /**
  * Lightroom Classic Lens Blur Develop Panel.
@@ -61,6 +61,7 @@ fun EditorLensBlurPanel(
                 title = stringResource(R.string.slider_blur_amount),
                 value = lensBlur.blurAmount / 100.0f,
                 onValueChange = { newVal -> onUpdateLensBlur { it.copy(blurAmount = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -90,10 +91,10 @@ fun EditorLensBlurPanel(
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
                 styles.forEach { (styleKey, labelRes) ->
-                    FilterChip(
+                    SzlTactileChip(
+                        label = stringResource(labelRes),
                         selected = lensBlur.bokehStyle.equals(styleKey, ignoreCase = true),
-                        onClick = { onUpdateLensBlur { it.copy(bokehStyle = styleKey) } },
-                        label = { Text(stringResource(labelRes)) }
+                        onClick = { onUpdateLensBlur { it.copy(bokehStyle = styleKey) } }
                     )
                 }
             }
@@ -103,6 +104,7 @@ fun EditorLensBlurPanel(
                 title = stringResource(R.string.slider_bokeh_boost),
                 value = lensBlur.bokehBoost / 100.0f,
                 onValueChange = { newVal -> onUpdateLensBlur { it.copy(bokehBoost = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -114,6 +116,7 @@ fun EditorLensBlurPanel(
                 title = stringResource(R.string.slider_focal_range),
                 value = lensBlur.focalRange / 100.0f,
                 onValueChange = { newVal -> onUpdateLensBlur { it.copy(focalRange = newVal * 100.0f) } },
+                defaultValue = 0.5f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,

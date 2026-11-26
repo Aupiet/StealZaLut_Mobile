@@ -181,8 +181,7 @@ object AppDimens {
     val MatrixTileConfigMaxHeight: Dp = 260.dp
     val ZoneCircleSize: Dp = 24.dp
 
-    // --- V7 Profile, Carousel & Settings Tokens ---
-    val ProfileAvatarSize: Dp = 58.dp
+    // --- V7/V9 Profile, Carousel & Settings Tokens ---
     val ThemeSwatchDotSize: Dp = 22.dp
     val CarouselHorizontalPeek: Dp = 24.dp
     val CarouselDotActiveWidth: Dp = 18.dp
@@ -190,7 +189,23 @@ object AppDimens {
     val RecentDeleteIconSize: Dp = 12.dp
     val StorageGaugeHeight: Dp = 6.dp
     val CarouselSwatchBarHeight: Dp = 20.dp
-    val ThemeCardCornerRadius: Dp = 14.dp
+    val PresetThumbHeightV9: Dp = 126.dp
+    val PresetSwatchBarHeight: Dp = 8.dp
+    val SettingsRowMinHeight: Dp = 56.dp
+    val ThemeCarouselPeek: Dp = 36.dp
+    val ThemeCardPreviewBarHeight: Dp = 46.dp
+    val LutPickerThumbWidth: Dp = 80.dp
+    val LutPickerThumbHeight: Dp = 62.dp
+    val LutTokenSwatchSize: Dp = 24.dp
+
+    // --- V10 Editor & Shared Media Card Tokens ---
+    val SliderResetButtonSize: Dp = 22.dp
+    val SubTabDotSize: Dp = 6.dp
+    val CropDialHeight: Dp = 44.dp
+    val CropDialTickShort: Dp = 8.dp
+    val CropDialTickTall: Dp = 16.dp
+    val RecentStripThumbSize: Dp = 60.dp
+    val EditorProjectThumbHeight: Dp = 116.dp
 
     // --- Typography Scale Tokens ---
     val FontDisplayLarge: TextUnit = 32.sp

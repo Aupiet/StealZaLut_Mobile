@@ -4,6 +4,7 @@ import com.stealzalut.mobile.data.model.BasicAdjustmentsModel
 import com.stealzalut.mobile.data.model.CalibrationModel
 import com.stealzalut.mobile.data.model.ColorGradingModel
 import com.stealzalut.mobile.data.model.ColorMixerModel
+import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.data.model.DetailModel
 import com.stealzalut.mobile.data.model.EffectsModel
 import com.stealzalut.mobile.data.model.LensBlurModel
@@ -11,6 +12,7 @@ import com.stealzalut.mobile.data.model.LensCorrectionsModel
 import com.stealzalut.mobile.data.model.ToneCurveModel
 import com.stealzalut.mobile.data.model.TransformModel
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutUiState
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -30,9 +32,106 @@ class EditorLightroomDelegate(
     fun setEditorActiveTool(tool: Int) {
         val previousTool = stateFlow.value.editorActiveTool
         stateFlow.update { it.copy(editorActiveTool = tool) }
-        if (previousTool == 0 || tool == 0) {
+        if (previousTool == EditorToolPole.CROP || tool == EditorToolPole.CROP) {
             onScheduleUpdate()
         }
+    }
+
+    fun setCropSubTab(subTab: Int) {
+        val previous = stateFlow.value.editorCropSubTab
+        stateFlow.update { it.copy(editorCropSubTab = subTab) }
+        if (stateFlow.value.editorActiveTool == EditorToolPole.CROP && previous != subTab) {
+            onScheduleUpdate()
+        }
+    }
+
+    fun toggleToolMuted(poleId: Int) {
+        stateFlow.update { state ->
+            val next = if (poleId in state.mutedToolIds) {
+                state.mutedToolIds - poleId
+            } else {
+                state.mutedToolIds + poleId
+            }
+            state.copy(mutedToolIds = next.toPersistentSet())
+        }
+        onScheduleUpdate()
+    }
+
+    fun resetPole(poleId: Int) {
+        onCommitUndo()
+        stateFlow.update { state ->
+            val p = state.editorLightroomParams
+            val nextMuted = (state.mutedToolIds - poleId).toPersistentSet()
+            when (poleId) {
+                EditorToolPole.LIGHT -> state.copy(
+                    editorLightroomParams = p.copy(
+                        basic = EditorMuteFilter.resetBasicLight(p.basic),
+                        toneCurve = ToneCurveModel(),
+                        isToneCurveEnabled = true
+                    ),
+                    step3Exposure = 0f,
+                    step3Contrast = 0f,
+                    step3Highlights = 0f,
+                    step3Shadows = 0f,
+                    mutedToolIds = nextMuted
+                )
+                EditorToolPole.COLOR -> state.copy(
+                    editorLightroomParams = p.copy(
+                        basic = EditorMuteFilter.resetBasicColor(p.basic),
+                        colorMixer = ColorMixerModel(),
+                        colorGrading = ColorGradingModel(),
+                        calibration = CalibrationModel(),
+                        isColorMixerEnabled = true,
+                        isColorGradingEnabled = true,
+                        isCalibrationEnabled = true
+                    ),
+                    step3Temperature = 0f,
+                    step3Tint = 0f,
+                    step3Vibrance = 0f,
+                    step3Saturation = 0f,
+                    mutedToolIds = nextMuted
+                )
+                EditorToolPole.EFFECTS -> state.copy(
+                    editorLightroomParams = p.copy(
+                        basic = EditorMuteFilter.resetBasicEffects(p.basic),
+                        effects = EffectsModel(),
+                        isEffectsEnabled = true
+                    ),
+                    step3Clarity = 0f,
+                    step3Grain = 0f,
+                    mutedToolIds = nextMuted
+                )
+                EditorToolPole.DETAIL -> state.copy(
+                    editorLightroomParams = p.copy(
+                        detail = DetailModel(),
+                        lensBlur = LensBlurModel(),
+                        isDetailEnabled = true,
+                        isLensBlurEnabled = true
+                    ),
+                    step3Sharpen = 0f,
+                    mutedToolIds = nextMuted
+                )
+                EditorToolPole.CROP -> state.copy(
+                    editorCropRegion = CropRegion(),
+                    editorLightroomParams = p.copy(
+                        transform = TransformModel(),
+                        lensCorrections = LensCorrectionsModel(),
+                        isTransformEnabled = true,
+                        isLensCorrectionsEnabled = true
+                    ),
+                    mutedToolIds = nextMuted
+                )
+                EditorToolPole.PRESETS -> state.copy(
+                    editorCustomLutPath = null,
+                    editorCustomLutName = null,
+                    selectedEditingPreset = null,
+                    step2Intensity = 1.0f,
+                    mutedToolIds = nextMuted
+                )
+                else -> state.copy(mutedToolIds = nextMuted)
+            }
+        }
+        onScheduleUpdate()
     }
 
     fun toggleHistogramExpanded() {

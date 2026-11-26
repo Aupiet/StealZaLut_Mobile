@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -52,6 +49,10 @@ import com.stealzalut.mobile.core.diagnostics.CrashReporter
 import com.stealzalut.mobile.core.diagnostics.LogEntry
 import com.stealzalut.mobile.core.diagnostics.LogLevel
 import com.stealzalut.mobile.data.cache.LruCacheManager
+import com.stealzalut.mobile.ui.components.SzlBlockCard
+import com.stealzalut.mobile.ui.components.SzlBlockHeader
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlScreenTopBar
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -131,26 +132,16 @@ fun MaintenanceMonitorScreen(
                 modifier = Modifier.fillMaxSize().padding(AppDimens.SpacingNormal),
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.maintenance_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.maintenance_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                SzlScreenTopBar(
+                    title = stringResource(R.string.maintenance_title),
+                    subtitle = stringResource(R.string.maintenance_subtitle),
+                    trailingAction = {
+                        SzlHeaderPillButton(
+                            label = stringResource(R.string.common_cancel),
+                            onClick = onDismiss
                         )
                     }
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
-                }
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -410,17 +401,13 @@ fun MaintenanceMonitorScreen(
 
 @Composable
 private fun MaintenanceSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    SzlBlockCard(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        contentPadding = AppDimens.SpacingNormal,
+        contentSpacing = AppDimens.SpacingExtraSmall
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.SpacingNormal),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            content()
-        }
+        SzlBlockHeader(title = title)
+        content()
     }
 }
 
@@ -439,25 +426,34 @@ private fun MaintenanceFileCard(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    SzlBlockCard(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        contentPadding = AppDimens.SpacingSmall,
+        contentSpacing = AppDimens.SpacingExtraSmall
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.SpacingSmall),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
-        ) {
-            Text(item.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "${formatFileSize(item.file.length())} · ${DateFormat.getDateTimeInstance().format(Date(item.file.lastModified()))}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(item.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = "${formatFileSize(item.file.length())} · ${DateFormat.getDateTimeInstance().format(Date(item.file.lastModified()))}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
+            SzlHeaderPillButton(
+                label = stringResource(R.string.maintenance_view),
+                onClick = onView,
+                containerColor = MaterialTheme.colorScheme.surface
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
-                TextButton(onClick = onView) { Text(stringResource(R.string.maintenance_view)) }
-                TextButton(onClick = onShare) { Text(stringResource(R.string.maintenance_share)) }
-                TextButton(onClick = onDelete) { Text(stringResource(R.string.common_delete)) }
-            }
+            SzlHeaderPillButton(
+                label = stringResource(R.string.maintenance_share),
+                onClick = onShare,
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+            SzlHeaderPillButton(
+                label = stringResource(R.string.common_delete),
+                onClick = onDelete,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.error
+            )
         }
     }
 }

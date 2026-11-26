@@ -8,7 +8,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,19 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -53,13 +46,18 @@ import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.ui.components.SzlActionRow
+import com.stealzalut.mobile.ui.components.SzlBlockCard
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.theme.RoundedSzlIconSet
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
 
 /**
  * Modular Feature Guide and Help Screen.
- * Provides interactive discovery and professional documentation for all 12 tools.
+ * Provides interactive discovery and professional documentation for all tools.
  */
 @Composable
 fun FeatureGuideScreen(
@@ -100,27 +98,20 @@ fun FeatureGuideScreen(
                     .statusBarsPadding()
             ) {
                 // Top App Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = icons.actionBack,
-                            contentDescription = stringResource(R.string.guide_back),
-                            tint = MaterialTheme.colorScheme.onBackground
+                SzlScreenTopBar(
+                    title = stringResource(R.string.guide_title),
+                    trailingAction = {
+                        SzlHeaderPillButton(
+                            label = stringResource(R.string.guide_back),
+                            leadingIcon = icons.actionBack,
+                            onClick = onNavigateBack
                         )
-                    }
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingSmall))
-                    Text(
-                        text = stringResource(R.string.guide_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                    },
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.SpacingSpacious,
+                        vertical = AppDimens.SpacingSmall
                     )
-                }
+                )
 
                 // Search Bar
                 OutlinedTextField(
@@ -148,7 +139,7 @@ fun FeatureGuideScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall)
+                        .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingSmall)
                 )
 
                 // Category Chips Carousel
@@ -156,30 +147,22 @@ fun FeatureGuideScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall),
+                        .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingSmall),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                 ) {
-                    // "All" chip
-                    FilterChip(
+                    SzlTactileChip(
+                        label = stringResource(R.string.guide_cat_all),
                         selected = selectedCategory == null,
-                        onClick = { selectedCategory = null },
-                        label = { Text(stringResource(R.string.guide_cat_all)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
+                        unselectedContainerColor = MaterialTheme.colorScheme.surface,
+                        onClick = { selectedCategory = null }
                     )
 
-                    // Individual category chips
                     FeatureCategory.entries.forEach { cat ->
-                        FilterChip(
+                        SzlTactileChip(
+                            label = stringResource(cat.labelRes),
                             selected = selectedCategory == cat,
-                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                            label = { Text(stringResource(cat.labelRes)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            unselectedContainerColor = MaterialTheme.colorScheme.surface,
+                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat }
                         )
                     }
                 }
@@ -191,12 +174,17 @@ fun FeatureGuideScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = AppDimens.SpacingMedium),
+                        .padding(horizontal = AppDimens.SpacingSpacious),
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                 ) {
                     items(filteredItems, key = { it.id }) { item ->
-                        FeatureGuideCard(
-                            item = item,
+                        SzlActionRow(
+                            title = stringResource(item.titleRes),
+                            subtitle = stringResource(item.shortDescRes),
+                            valueBadge = stringResource(item.category.labelRes),
+                            leadingIcon = item.iconProvider(RoundedSzlIconSet),
+                            showChevron = true,
+                            containerColor = MaterialTheme.colorScheme.surface,
                             onClick = { selectedItemId = item.id }
                         )
                     }
@@ -219,89 +207,6 @@ fun FeatureGuideScreen(
 }
 
 @Composable
-private fun FeatureGuideCard(
-    item: FeatureGuideItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val icons = MaterialTheme.icons
-
-    Surface(
-        shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            AppDimens.BorderThin,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(AppDimens.SpacingMedium),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Category Icon Badge
-            Box(
-                modifier = Modifier
-                    .size(AppDimens.FeatureCategoryBadgeSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = item.iconProvider(RoundedSzlIconSet),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(AppDimens.IconNormal)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(AppDimens.SpacingMedium))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
-                ) {
-                    Text(
-                        text = stringResource(item.titleRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = stringResource(item.category.labelRes),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(AppDimens.SpacingExtraSmall))
-                Text(
-                    text = stringResource(item.shortDescRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
-            }
-
-            Icon(
-                imageVector = icons.actionChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(AppDimens.IconNormal)
-            )
-        }
-    }
-}
-
-@Composable
 private fun FeatureGuideDetailView(
     item: FeatureGuideItem,
     onBack: () -> Unit,
@@ -316,27 +221,20 @@ private fun FeatureGuideDetailView(
             .statusBarsPadding()
     ) {
         // Detail Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = icons.actionBack,
-                    contentDescription = stringResource(R.string.guide_back),
-                    tint = MaterialTheme.colorScheme.onBackground
+        SzlScreenTopBar(
+            title = stringResource(item.titleRes),
+            trailingAction = {
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.guide_back),
+                    leadingIcon = icons.actionBack,
+                    onClick = onBack
                 )
-            }
-            Spacer(modifier = Modifier.width(AppDimens.SpacingSmall))
-            Text(
-                text = stringResource(item.titleRes),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+            },
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingSmall
             )
-        }
+        )
 
         // Scrollable Content
         Column(
@@ -344,7 +242,7 @@ private fun FeatureGuideDetailView(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDimens.SpacingMedium)
+                .padding(horizontal = AppDimens.SpacingSpacious)
         ) {
             // Reference Photo Showcase (for Style Transfer & 3D LUT Generation)
             if (item.demoType in listOf(
@@ -434,20 +332,15 @@ private fun FeatureGuideDetailView(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = AppDimens.SpacingSmall)
             )
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    AppDimens.BorderThin,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-                ),
-                modifier = Modifier.fillMaxWidth()
+            SzlBlockCard(
+                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE),
+                contentPadding = AppDimens.SpacingMedium,
+                contentSpacing = AppDimens.SpacingExtraSmall
             ) {
                 Text(
                     text = stringResource(item.detailedExplanationRes),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(AppDimens.SpacingMedium)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -466,29 +359,22 @@ private fun FeatureGuideDetailView(
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
                 item.keyParameters.forEach { param ->
-                    Surface(
-                        shape = RoundedCornerShape(AppDimens.CornerRadiusMedium),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            AppDimens.BorderThin,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                    SzlBlockCard(
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE),
+                        contentPadding = AppDimens.SpacingMedium,
+                        contentSpacing = AppDimens.SpacingMicro
                     ) {
-                        Column(modifier = Modifier.padding(AppDimens.SpacingMedium)) {
-                            Text(
-                                text = stringResource(param.nameRes),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(AppDimens.SpacingMicro))
-                            Text(
-                                text = stringResource(param.descRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = stringResource(param.nameRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(param.descRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

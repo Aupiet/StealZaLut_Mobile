@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
 import java.util.Locale
 import kotlin.math.abs
@@ -131,36 +133,70 @@ fun SzlBipolarSlider(
                 )
             }
 
-            // Single unified tactile value badge (tapping resets to defaultValue)
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
-                color = if (isModified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(
-                    AppDimens.BorderThin,
-                    if (isModified) MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-                ),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = resetLabel,
-                        enabled = isModified
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onValueChange(defaultValue)
-                    }
+            // Single unified tactile value badge + discrete 1-tap reset button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
+                Surface(
+                    shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
+                    color = if (isModified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(
+                        AppDimens.BorderThin,
+                        if (isModified) MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = resetLabel,
+                            enabled = isModified
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onValueChange(defaultValue)
+                            onValueChangeFinished?.invoke()
+                        }
                 ) {
-                    Text(
-                        text = formattedValue,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = com.stealzalut.mobile.ui.theme.LocalFontSpec.current.mono),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isModified) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
+                    ) {
+                        Text(
+                            text = formattedValue,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = com.stealzalut.mobile.ui.theme.LocalFontSpec.current.mono),
+                            fontWeight = FontWeight.Bold,
+                            color = if (isModified) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (isModified) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onValueChange(defaultValue)
+                            onValueChangeFinished?.invoke()
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(
+                            AppDimens.BorderThin,
+                            MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(AppDimens.SliderResetButtonSize)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = MaterialTheme.icons.actionClose,
+                                contentDescription = stringResource(R.string.editor_slider_reset_desc, title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(AppDimens.IconMicro)
+                            )
+                        }
+                    }
                 }
             }
         }

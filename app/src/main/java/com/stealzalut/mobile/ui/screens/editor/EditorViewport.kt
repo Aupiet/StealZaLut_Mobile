@@ -6,9 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,48 +50,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppDimens
-import com.stealzalut.mobile.ui.preview.GpuPreviewDeltas
-import com.stealzalut.mobile.ui.preview.rememberGpuPreviewState
 import com.stealzalut.mobile.ui.components.SzlImageBadge
 import com.stealzalut.mobile.ui.components.SzlRgbHistogram
+import com.stealzalut.mobile.ui.preview.GpuPreviewDeltas
+import com.stealzalut.mobile.ui.preview.rememberGpuPreviewState
 import com.stealzalut.mobile.ui.theme.ColorCardReference
+import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
+import kotlin.math.roundToInt
 
 /**
- * High-end Darkroom Photo Viewport inspired by Lightroom and Halide.
- * Features:
- * - Neutral darkroom canvas background (#0E0E11) preventing color perception skew.
- * - Minimalist floating translucent frosted-glass control strip.
- * - Compact floating animated Glassmorphism RGB Histogram overlay.
- * - Tactile hold-to-compare with high-visibility original badge.
- * - Synchronized 1x..4x pinch-to-zoom and pan.
+ * V10 Darkroom Photo Viewport (Figma Screen 28).
+ * - Edge-to-edge #0A0B0E canvas with 1x-4x zoom/pan & double-tap reset.
+ * - Floating RGB histogram + hold-to-compare overlay.
+ * - Interactive bottom-start LUT -> Studio pill (`<Name> • <Intensity>% | Studio >`).
  */
 @Composable
 fun EditorViewport(
     sourceBitmap: Bitmap?,
     previewBitmap: Bitmap?,
     isProcessing: Boolean,
-    executionTimeMs: Double?,
     lutName: String?,
-    onChangePhoto: () -> Unit,
     modifier: Modifier = Modifier,
+    lutIntensity: Float = 1.0f,
+    isLutMuted: Boolean = false,
+    onReEditLutInStudio: () -> Unit = {},
     gpuDeltas: GpuPreviewDeltas = GpuPreviewDeltas(),
     cropAngle: Float = 0f,
     isHistogramExpanded: Boolean = false,
     onToggleHistogram: () -> Unit = {},
     isComputingAutoEdit: Boolean = false,
-    onApplyAutoEdit: () -> Unit = {},
     hasCopiedSettings: Boolean = false,
     onCopySettings: () -> Unit = {},
     onPasteSettings: () -> Unit = {},
-    isGesturesEnabled: Boolean = true
+    isGesturesEnabled: Boolean = true,
+    showLutPill: Boolean = true
 ) {
     var isHoldingCompare by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var isHistogramEnlarged by remember { mutableStateOf(false) }
+    val monoFont = LocalFontSpec.current.mono
 
     val displayBitmap = if (isHoldingCompare && sourceBitmap != null) sourceBitmap else (previewBitmap ?: sourceBitmap)
     val activeDeltas = if (isHoldingCompare) GpuPreviewDeltas() else gpuDeltas
@@ -137,7 +139,7 @@ fun EditorViewport(
                                 }
                             }
                         }
-                    } catch (e: PointerEventTimeoutCancellationException) {
+                    } catch (_: PointerEventTimeoutCancellationException) {
                         isHoldActive = true
                     }
 
@@ -167,7 +169,6 @@ fun EditorViewport(
             .background(MaterialTheme.szlColors.photoDarkroom)
             .then(gestureModifier)
     ) {
-        // --- 1. Photo Canvas with Darkroom Rounded Frame (Figma parity) ---
         displayBitmap?.let { bmp ->
             Box(
                 modifier = Modifier
@@ -200,103 +201,62 @@ fun EditorViewport(
             }
         }
 
-        // --- 2. Minimalist Translucent Floating Top Toolbar ---
-        Row(
+        // Top-Start: Floating RGB Histogram (when toggled)
+        AnimatedVisibility(
+            visible = isHistogramExpanded && showLutPill,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
             modifier = Modifier
-                .fillMaxWidth()
+                .align(Alignment.TopStart)
                 .padding(AppDimens.SpacingSmall)
-                .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Pill: Active LUT indicator
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
-                border = androidx.compose.foundation.BorderStroke(
-                    AppDimens.BorderThin,
-                    ColorCardReference.WhiteStep.copy(alpha = 0.12f)
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingSmall),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(AppDimens.SpacingSmall)
-                            .clip(CircleShape)
-                            .background(if (lutName != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingSmall))
-                    Text(
-                        text = lutName ?: stringResource(R.string.editor_no_lut_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            SzlRgbHistogram(
+                bitmap = previewBitmap ?: sourceBitmap,
+                isEnlarged = isHistogramEnlarged,
+                onClick = { isHistogramEnlarged = !isHistogramEnlarged }
+            )
+        }
 
-            // Right Pill Group: Histogram, Import Photo
+        // Top-End: Compact Histogram / Copy / Paste Utility Pill
+        if (showLutPill) {
             Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
-                border = androidx.compose.foundation.BorderStroke(
+                shape = CircleShape,
+                color = MaterialTheme.szlColors.overlayOnImage,
+                border = BorderStroke(
                     AppDimens.BorderThin,
-                    ColorCardReference.WhiteStep.copy(alpha = 0.12f)
-                )
+                    ColorCardReference.WhiteStep.copy(alpha = 0.14f)
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppDimens.SpacingSmall)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingExtraSmall, vertical = AppDimens.SpacingMicro),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Histogram Toggle Button
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onToggleHistogram,
-                        modifier = Modifier.size(AppDimens.ViewportButtonSize)
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                     ) {
                         Icon(
                             imageVector = MaterialTheme.icons.statusHistogram,
                             contentDescription = stringResource(R.string.section_histogram),
-                            tint = if (isHistogramExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isHistogramExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.szlColors.onOverlayOnImage,
                             modifier = Modifier.size(AppDimens.IconSmall)
                         )
                     }
-
-                    // Change Photo Button
-                    IconButton(
-                        onClick = onChangePhoto,
-                        modifier = Modifier.size(AppDimens.ViewportButtonSize)
-                    ) {
-                        Icon(
-                            imageVector = MaterialTheme.icons.actionAddPhoto,
-                            contentDescription = stringResource(R.string.editor_change_image),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(AppDimens.IconSmall)
-                        )
-                    }
-
-                    // Copy Settings Button
                     IconButton(
                         onClick = onCopySettings,
-                        modifier = Modifier.size(AppDimens.ViewportButtonSize)
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                     ) {
                         Icon(
                             imageVector = MaterialTheme.icons.actionDuplicate,
                             contentDescription = stringResource(R.string.action_copy_settings),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = MaterialTheme.szlColors.onOverlayOnImage,
                             modifier = Modifier.size(AppDimens.IconSmall)
                         )
                     }
-
-                    // Paste Settings Button
                     if (hasCopiedSettings) {
                         IconButton(
                             onClick = onPasteSettings,
-                            modifier = Modifier.size(AppDimens.ViewportButtonSize)
+                            modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                         ) {
                             Icon(
                                 imageVector = MaterialTheme.icons.actionImport,
@@ -310,43 +270,118 @@ fun EditorViewport(
             }
         }
 
-        // --- 3. Hold-to-Compare Feedback Overlay ---
         if (isHoldingCompare) {
             SzlImageBadge(
                 text = stringResource(R.string.editor_compare_original_badge),
                 alignment = Alignment.TopCenter,
                 isCompareMode = true
             )
-        } else {
-            // Subtle unobtrusive hint pill at the bottom
+        }
+
+        // Bottom-Start: Interactive LUT -> Studio Pill
+        if (showLutPill && !isHoldingCompare) {
+            val pct = (lutIntensity * 100f).roundToInt().coerceIn(0, 100)
+            val lutLabel = if (!lutName.isNullOrBlank()) {
+                stringResource(R.string.editor_lut_pill_format, lutName, pct)
+            } else {
+                stringResource(R.string.editor_lut_pill_none)
+            }
+            val dotColor = when {
+                lutName.isNullOrBlank() -> MaterialTheme.colorScheme.outlineVariant
+                isLutMuted -> MaterialTheme.szlColors.warning
+                else -> MaterialTheme.colorScheme.primary
+            }
+
             Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                onClick = onReEditLutInStudio,
+                shape = CircleShape,
+                color = MaterialTheme.szlColors.overlayOnImage,
+                border = BorderStroke(
+                    AppDimens.BorderThin,
+                    ColorCardReference.WhiteStep.copy(alpha = 0.16f)
+                ),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = AppDimens.SpacingSmall)
+                    .align(Alignment.BottomStart)
+                    .padding(AppDimens.SpacingSmall)
+                    .minimumInteractiveComponentSize()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingMicro),
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.SpacingLarge,
+                        vertical = AppDimens.SpacingSmall
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppDimens.SubTabDotSize)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        text = lutLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = monoFont,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.szlColors.onOverlayOnImage,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "|", // GUARD_ALLOW
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.szlColors.onOverlayOnImage.copy(alpha = 0.5f)
+                    )
+                    Text(
+                        text = stringResource(R.string.editor_lut_studio_cta),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = MaterialTheme.icons.actionChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(AppDimens.IconMicro)
+                    )
+                }
+            }
+
+            // Bottom-End: Subtle hold-to-compare hint pill
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.szlColors.overlayOnImage,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(AppDimens.SpacingSmall)
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.SpacingMedium,
+                        vertical = AppDimens.SpacingExtraSmall
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = MaterialTheme.icons.actionCompare,
                         contentDescription = null,
                         modifier = Modifier.size(AppDimens.IconMicro),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.szlColors.onOverlayOnImage
                     )
                     Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
                     Text(
                         text = stringResource(R.string.editor_hold_compare),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.szlColors.onOverlayOnImage,
+                        maxLines = 1
                     )
                 }
             }
         }
 
-        // --- 4. Processing Progress Spinner ---
         if (isProcessing && !isComputingAutoEdit) {
             CircularProgressIndicator(
                 modifier = Modifier
@@ -354,22 +389,6 @@ fun EditorViewport(
                     .size(AppDimens.AvatarSize),
                 strokeWidth = AppDimens.BorderMedium,
                 color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        // --- 5. Compact Floating Animated Glassmorphism RGB Histogram (TopStart parity) ---
-        AnimatedVisibility(
-            visible = isHistogramExpanded,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = AppDimens.SpacingNormal, top = AppDimens.TopAppBarHeight + AppDimens.SpacingSmall)
-        ) {
-            SzlRgbHistogram(
-                bitmap = previewBitmap ?: sourceBitmap,
-                isEnlarged = isHistogramEnlarged,
-                onClick = { isHistogramEnlarged = !isHistogramEnlarged }
             )
         }
     }

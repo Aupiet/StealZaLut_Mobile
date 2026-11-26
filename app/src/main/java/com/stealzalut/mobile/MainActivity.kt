@@ -34,7 +34,8 @@ class MainActivity : AppCompatActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             StealZaLut_MobileTheme(
                 themeId = uiState.settings.selectedThemeId,
-                iconSetId = uiState.settings.selectedIconSetId
+                iconSetId = uiState.settings.selectedIconSetId,
+                customLutTheme = uiState.settings.customLutTheme
             ) {
                 Box(Modifier.fillMaxSize()) {
                     MainColorGradingScreen(viewModel = viewModel)

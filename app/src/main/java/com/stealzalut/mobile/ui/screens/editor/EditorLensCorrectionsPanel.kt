@@ -98,6 +98,7 @@ fun EditorLensCorrectionsPanel(
             title = stringResource(R.string.slider_midpoint),
             value = lensCorrections.vignetteMidpoint / 100.0f,
             onValueChange = { newVal -> onUpdateLensCorrections { it.copy(vignetteMidpoint = newVal * 100.0f) } },
+            defaultValue = 0.5f,
             min = 0.0f,
             max = 1.0f,
             step = 0.02f,

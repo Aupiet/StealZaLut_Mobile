@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import com.stealzalut.mobile.ui.theme.icons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
@@ -156,7 +159,7 @@ fun EditorColorMixerPanel(
             .padding(vertical = AppDimens.SpacingMicro),
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
     ) {
-        // --- 8 Spectral Color Buttons (Horizontal Row) ---
+        // --- 8 Spectral Color Buttons (Horizontal Row, >= 48dp touch targets with active ring) ---
         if (isHsl) {
             Row(
                 modifier = Modifier
@@ -169,24 +172,53 @@ fun EditorColorMixerPanel(
                     val isSelected = selectedColorIndex == index
                     Box(
                         modifier = Modifier
-                            .size(AppDimens.SwatchSize)
+                            .weight(1f)
+                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                             .clip(CircleShape)
-                            .background(color)
-                            .border(
-                                width = if (isSelected) AppDimens.BorderThick else AppDimens.BorderThin,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else ColorCardReference.WhiteStep.copy(alpha = 0.3f),
-                                shape = CircleShape
-                            )
-                            .clickable { selectedColorIndex = index },
+                            .clickable(
+                                role = Role.Tab,
+                                onClickLabel = stringResource(nameRes)
+                            ) { selectedColorIndex = index },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(AppDimens.SwatchCircleSize)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(
+                                            width = AppDimens.BorderThick,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = CircleShape
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .padding(AppDimens.SpacingMicro),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(AppDimens.SpacingSmall)
+                                    .size(AppDimens.SwatchSize)
                                     .clip(CircleShape)
-                                    .background(ColorCardReference.WhiteStep)
-                            )
+                                    .background(color)
+                                    .border(
+                                        width = AppDimens.BorderThin,
+                                        color = ColorCardReference.WhiteStep.copy(alpha = 0.35f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(AppDimens.SpacingSmall)
+                                            .clip(CircleShape)
+                                            .background(ColorCardReference.WhiteStep)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -211,16 +243,17 @@ fun EditorColorMixerPanel(
                     properties.forEach { (propIndex, labelRes, propValue) ->
                         val isSelected = activeProperty == propIndex
                         Surface(
+                            onClick = { activeProperty = propIndex },
                             shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = androidx.compose.foundation.BorderStroke(
                                 AppDimens.BorderThin,
                                 if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                             ),
-                            modifier = Modifier.clickable { activeProperty = propIndex }
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro),
+                                modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -230,10 +263,10 @@ fun EditorColorMixerPanel(
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (propValue != 0f) {
-                                    Spacer(modifier = Modifier.width(AppDimens.SpacingMicro))
+                                    Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
                                     Box(
                                         modifier = Modifier
-                                            .size(AppDimens.SpacingMicro)
+                                            .size(AppDimens.SubTabDotSize)
                                             .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.primary)
                                     )
@@ -311,16 +344,17 @@ fun EditorColorMixerPanel(
                         Triple(1, R.string.tab_sat, colorMixer.pointSatShift != 0f),
                         Triple(2, R.string.tab_lum, colorMixer.pointLumShift != 0f),
                         Triple(3, R.string.slider_range, false)
-                    ).forEach { (idx, labelRes, isModified) ->
+                    ).forEach { (idx, labelRes, _) ->
                         val isSelected = activeProperty == idx
                         Surface(
+                            onClick = { activeProperty = idx },
                             shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = androidx.compose.foundation.BorderStroke(
                                 AppDimens.BorderThin,
                                 if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                             ),
-                            modifier = Modifier.clickable { activeProperty = idx }
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Text(
                                 text = stringResource(labelRes),
@@ -360,6 +394,7 @@ fun EditorColorMixerPanel(
                     title = stringResource(R.string.slider_range),
                     value = colorMixer.pointRange / 100.0f,
                     onValueChange = { newVal -> onUpdateColorMixer { it.copy(pointRange = newVal * 100.0f) } },
+                    defaultValue = 0.5f,
                     min = 0.05f,
                     max = 1.0f,
                     step = 0.01f,

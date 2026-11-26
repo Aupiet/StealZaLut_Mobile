@@ -106,6 +106,11 @@ class StealZaLutViewModel(
         imageEngine = imageEngine
     )
 
+    private val recentSourcePhotosStore: RecentSourcePhotosStore by lazy {
+        (getApplication<Application>() as? StealZaLutApplication)?.container?.recentSourcePhotosStore
+            ?: RecentSourcePhotosStore(getApplication<Application>().applicationContext)
+    }
+
     private val editorSessionDelegate = EditorSessionDelegate(
         context = application.applicationContext,
         bridgeRepository = bridgeRepository,
@@ -113,7 +118,8 @@ class StealZaLutViewModel(
         projectRepository = projectRepository,
         stateFlow = _uiState,
         scope = viewModelScope,
-        decodeSampledBitmap = ::decodeSampledBitmap
+        decodeSampledBitmap = ::decodeSampledBitmap,
+        recentSourcePhotosStore = recentSourcePhotosStore
     )
 
     private val presetLibraryDelegate = PresetLibraryDelegate(
@@ -601,11 +607,6 @@ class StealZaLutViewModel(
         _uiState.update { it.copy(currentLanguageTag = languageTag) }
     }
 
-    private val recentSourcePhotosStore: RecentSourcePhotosStore by lazy {
-        (getApplication<Application>() as? StealZaLutApplication)?.container?.recentSourcePhotosStore
-            ?: RecentSourcePhotosStore(getApplication<Application>().applicationContext)
-    }
-
     fun listRecentSourcePhotos(): List<RecentSourcePhoto> = recentSourcePhotosStore.listRecent()
 
     fun loadRecentThumbnail(photo: RecentSourcePhoto): Bitmap? = recentSourcePhotosStore.loadThumbnail(photo)
@@ -620,6 +621,54 @@ class StealZaLutViewModel(
             ?: return
         setSourceImage(uri)
         navigateTo(AppDestination.STUDIO)
+    }
+
+    fun openRecentPhotoInEditor(photo: RecentSourcePhoto) {
+        recentSourcePhotosStore.touchExisting(photo.id)
+        val uri = photo.cachedSourcePath
+            ?.let(::File)
+            ?.takeIf { it.isFile }
+            ?.let(Uri::fromFile)
+            ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
+            ?: return
+        setEditorSourceImage(uri)
+        navigateTo(AppDestination.EDITOR)
+    }
+
+    fun reEditActiveLutInStudio() {
+        val state = _uiState.value
+        val srcBitmap = state.editorSourceBitmap ?: return
+        val srcPath = state.editorSourcePath
+        val srcUri = state.editorSourceUri ?: srcPath?.let(::File)?.let(Uri::fromFile)
+        _uiState.update {
+            it.copy(
+                sourceUri = srcUri,
+                sourcePath = srcPath,
+                sourceBitmap = srcBitmap,
+                intensity = state.step2Intensity,
+                isReEditingLutFromEditor = true,
+                pendingStudioCubePath = state.editorCustomLutPath,
+                pendingStudioCubeName = state.editorCustomLutName,
+                currentDestination = AppDestination.STUDIO
+            )
+        }
+    }
+
+    fun consumePendingStudioCube() {
+        _uiState.update { it.copy(pendingStudioCubePath = null, pendingStudioCubeName = null) }
+    }
+
+    fun returnFromStudioToEditorWithLut(cubePath: String, lutName: String, intensity: Float) {
+        editorSessionDelegate.applyReEditedLut(cubePath, lutName, intensity)
+        _uiState.update { it.copy(isReEditingLutFromEditor = false, pendingStudioCubePath = null, pendingStudioCubeName = null) }
+        studioFlowDelegate.resetWizard()
+        navigateTo(AppDestination.EDITOR)
+    }
+
+    fun cancelReEditLutInStudio() {
+        _uiState.update { it.copy(isReEditingLutFromEditor = false, pendingStudioCubePath = null, pendingStudioCubeName = null) }
+        studioFlowDelegate.resetWizard()
+        navigateTo(AppDestination.EDITOR)
     }
 
     fun removeRecentPhoto(id: String) {
@@ -642,6 +691,35 @@ class StealZaLutViewModel(
         if (!f.isFile) return
         setEditorSourceImage(Uri.fromFile(f))
         navigateTo(AppDestination.EDITOR)
+    }
+
+    fun openPresetInEditor(preset: ColorimetryPreset) {
+        val directCube = preset.cubeFilePath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
+        if (directCube != null) {
+            setEditorCustomLut(Uri.fromFile(directCube), preset.name)
+            navigateTo(AppDestination.EDITOR)
+            return
+        }
+        val refFile = preset.referenceImagePath?.let(::File)?.takeIf { it.isFile }
+        if (refFile != null) {
+            exportCubeFromPreset(preset) { generatedCubePath ->
+                setEditorCustomLut(Uri.fromFile(File(generatedCubePath)), preset.name)
+                navigateTo(AppDestination.EDITOR)
+            }
+            return
+        }
+        navigateTo(AppDestination.STUDIO)
+    }
+
+    fun applyCustomLutTheme(config: com.stealzalut.mobile.data.model.CustomLutThemeConfig) {
+        val current = uiState.value.settings
+        updateSettings(
+            current.copy(
+                selectedThemeId = com.stealzalut.mobile.ui.theme.AppThemes.THEME_CUSTOM_LUT,
+                customLutTheme = config
+            )
+        )
+        _uiState.update { it.copy(userMessage = UiText.Resource(R.string.msg_lut_theme_applied)) }
     }
 
     fun shareCubeForSavedImage(context: Context, image: SavedGradedImage) {

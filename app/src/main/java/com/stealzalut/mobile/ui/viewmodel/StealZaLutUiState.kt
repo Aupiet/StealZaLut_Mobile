@@ -30,9 +30,12 @@ import com.stealzalut.mobile.data.model.ZoneMatching
 import com.stealzalut.mobile.data.model.ZonePaletteAnalysis
 import com.stealzalut.mobile.data.model.ZoneTransferSummary
 import com.stealzalut.mobile.ui.navigation.AppDestination
+import com.stealzalut.mobile.ui.viewmodel.delegate.EditorMuteFilter
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 @Immutable
 enum class ExportType {
     CUBE_LUT,
@@ -171,7 +174,12 @@ data class StealZaLutUiState(
     val editorProjects: ImmutableList<EditorProject> = persistentListOf(),
     val currentProjectId: String? = null,
     val editorCommittedSnapshot: EditorParamsSnapshot = EditorParamsSnapshot(),
-    val editorActiveTool: Int = 0, // 0 = Global Panels, 1 = Crop, 2 = Healing, 3 = Red Eye, 4 = Masking, 5 = Presets / Auto-edit
+    val editorActiveTool: Int = 0, // 0..5 = Light, Color, Effects, Detail, Crop, Presets
+    val editorCropSubTab: Int = 0, // 0 = Crop, 1 = Geometry, 2 = Optics
+    val mutedToolIds: ImmutableSet<Int> = persistentSetOf(),
+    val isReEditingLutFromEditor: Boolean = false,
+    val pendingStudioCubePath: String? = null,
+    val pendingStudioCubeName: String? = null,
     val isHistogramExpanded: Boolean = true,
     val isBasicExpanded: Boolean = true,
     val isToneCurveExpanded: Boolean = false,
@@ -259,7 +267,24 @@ data class StealZaLutUiState(
 
     val editorGpuDeltas: GpuPreviewDeltas
         get() {
-            val currLr = editorLightroomParams
+            val effective = EditorMuteFilter.apply(
+                lightroomParams = editorLightroomParams,
+                cropRegion = editorCropRegion,
+                customLutPath = editorCustomLutPath,
+                mutedToolIds = mutedToolIds,
+                step3Exposure = step3Exposure,
+                step3Contrast = step3Contrast,
+                step3Highlights = step3Highlights,
+                step3Shadows = step3Shadows,
+                step3Temperature = step3Temperature,
+                step3Tint = step3Tint,
+                step3Vibrance = step3Vibrance,
+                step3Saturation = step3Saturation,
+                step3Clarity = step3Clarity,
+                step3Sharpen = step3Sharpen,
+                step3Grain = step3Grain
+            )
+            val currLr = effective.lightroomParams
             val commLr = editorCommittedSnapshot.lightroomParams
 
             val currBasic = if (currLr.isBasicEnabled) currLr.basic else BasicAdjustmentsModel()
@@ -343,16 +368,16 @@ data class StealZaLutUiState(
             )
 
             return GpuPreviewDeltas(
-                exposure = (currBasic.exposure + step3Exposure) - (commBasic.exposure + editorCommittedSnapshot.exposure),
-                contrast = (currBasic.contrast + step3Contrast) - (commBasic.contrast + editorCommittedSnapshot.contrast),
-                temp = (currBasic.temp + step3Temperature) - (commBasic.temp + editorCommittedSnapshot.temperature),
-                tint = (currBasic.tint + step3Tint) - (commBasic.tint + editorCommittedSnapshot.tint),
-                highlights = (currBasic.highlights + step3Highlights) - (commBasic.highlights + editorCommittedSnapshot.highlights),
-                shadows = (currBasic.shadows + step3Shadows) - (commBasic.shadows + editorCommittedSnapshot.shadows),
+                exposure = (currBasic.exposure + effective.step3Exposure) - (commBasic.exposure + editorCommittedSnapshot.exposure),
+                contrast = (currBasic.contrast + effective.step3Contrast) - (commBasic.contrast + editorCommittedSnapshot.contrast),
+                temp = (currBasic.temp + effective.step3Temperature) - (commBasic.temp + editorCommittedSnapshot.temperature),
+                tint = (currBasic.tint + effective.step3Tint) - (commBasic.tint + editorCommittedSnapshot.tint),
+                highlights = (currBasic.highlights + effective.step3Highlights) - (commBasic.highlights + editorCommittedSnapshot.highlights),
+                shadows = (currBasic.shadows + effective.step3Shadows) - (commBasic.shadows + editorCommittedSnapshot.shadows),
                 whites = currBasic.whites - commBasic.whites,
                 blacks = currBasic.blacks - commBasic.blacks,
-                vibrance = (currBasic.vibrance + step3Vibrance) - (commBasic.vibrance + editorCommittedSnapshot.vibrance),
-                saturation = (currBasic.saturation + step3Saturation) - (commBasic.saturation + editorCommittedSnapshot.saturation),
+                vibrance = (currBasic.vibrance + effective.step3Vibrance) - (commBasic.vibrance + editorCommittedSnapshot.vibrance),
+                saturation = (currBasic.saturation + effective.step3Saturation) - (commBasic.saturation + editorCommittedSnapshot.saturation),
 
                 curveHighlights = currTone.highlights - commTone.highlights,
                 curveLights = currTone.lights - commTone.lights,

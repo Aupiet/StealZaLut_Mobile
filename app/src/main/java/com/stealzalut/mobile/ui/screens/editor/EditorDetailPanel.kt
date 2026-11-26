@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,20 +80,22 @@ fun EditorDetailPanel(
                 val isModified = when (index) {
                     1 -> rawVal != 1.0f
                     2 -> rawVal != 25.0f
+                    5 -> rawVal != 50.0f
                     else -> rawVal != 0.0f
                 }
 
                 Surface(
+                    onClick = { selectedParamIndex = index },
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = androidx.compose.foundation.BorderStroke(
                         AppDimens.BorderThin,
                         if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                     ),
-                    modifier = Modifier.clickable { selectedParamIndex = index }
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingMicro),
+                        modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -105,7 +108,7 @@ fun EditorDetailPanel(
                             Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
                             Box(
                                 modifier = Modifier
-                                    .size(AppDimens.SpacingMicro)
+                                    .size(AppDimens.SubTabDotSize)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
                             )
@@ -121,6 +124,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_sharpen_amount),
                 value = detail.sharpenAmount / 150.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(sharpenAmount = newVal * 150.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -130,6 +134,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_sharpen_radius),
                 value = (detail.sharpenRadius - 0.5f) / 2.5f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(sharpenRadius = 0.5f + newVal * 2.5f) } },
+                defaultValue = 0.2f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -139,6 +144,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_sharpen_detail),
                 value = detail.sharpenDetail / 100.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(sharpenDetail = newVal * 100.0f) } },
+                defaultValue = 0.25f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -148,6 +154,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_sharpen_masking),
                 value = detail.sharpenMasking / 100.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(sharpenMasking = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -157,6 +164,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_nr_luminance),
                 value = detail.nrLuminance / 100.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(nrLuminance = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -166,6 +174,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_nr_lum_detail),
                 value = detail.nrLumDetail / 100.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(nrLumDetail = newVal * 100.0f) } },
+                defaultValue = 0.5f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -175,6 +184,7 @@ fun EditorDetailPanel(
                 title = stringResource(R.string.slider_nr_color),
                 value = detail.nrColor / 100.0f,
                 onValueChange = { newVal -> onUpdateDetail { it.copy(nrColor = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,

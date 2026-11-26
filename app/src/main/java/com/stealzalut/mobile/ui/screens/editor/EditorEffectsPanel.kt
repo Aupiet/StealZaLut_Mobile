@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,16 +88,17 @@ fun EditorEffectsPanel(
                 }
 
                 Surface(
+                    onClick = { selectedParamIndex = index },
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = androidx.compose.foundation.BorderStroke(
                         AppDimens.BorderThin,
                         if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                     ),
-                    modifier = Modifier.clickable { selectedParamIndex = index }
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingMicro),
+                        modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -109,7 +111,7 @@ fun EditorEffectsPanel(
                             Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
                             Box(
                                 modifier = Modifier
-                                    .size(AppDimens.SpacingMicro)
+                                    .size(AppDimens.SubTabDotSize)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
                             )
@@ -133,6 +135,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_midpoint),
                 value = effects.vignetteMidpoint / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(vignetteMidpoint = newVal * 100.0f) } },
+                defaultValue = 0.5f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -150,6 +153,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_feather),
                 value = effects.vignetteFeather / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(vignetteFeather = newVal * 100.0f) } },
+                defaultValue = 0.5f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -159,6 +163,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_highlights),
                 value = effects.vignetteHighlights / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(vignetteHighlights = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -168,6 +173,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_grain),
                 value = effects.grainAmount / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(grainAmount = newVal * 100.0f) } },
+                defaultValue = 0.0f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -177,6 +183,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_grain_size),
                 value = effects.grainSize / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(grainSize = newVal * 100.0f) } },
+                defaultValue = 0.25f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,
@@ -186,6 +193,7 @@ fun EditorEffectsPanel(
                 title = stringResource(R.string.slider_grain_roughness),
                 value = effects.grainRoughness / 100.0f,
                 onValueChange = { newVal -> onUpdateEffects { it.copy(grainRoughness = newVal * 100.0f) } },
+                defaultValue = 0.5f,
                 min = 0.0f,
                 max = 1.0f,
                 step = 0.02f,

@@ -31,15 +31,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -673,7 +670,6 @@ fun TileSliderOverrideSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MatrixTileConfigBottomSheet(
     tile: MatrixTileItem,
@@ -681,81 +677,62 @@ private fun MatrixTileConfigBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (lutId: String, method: ColorTransferMethod) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var chosenLutId by remember(tile.id) { mutableStateOf(tile.lutId.ifBlank { availableLutChoices.firstOrNull()?.first.orEmpty() }) }
     var chosenMethod by remember(tile.id) { mutableStateOf(tile.method) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = null
+    SzlBottomSheetContainer(
+        title = stringResource(R.string.matrix_tile_config_title, tile.slotIndex + 1),
+        onDismiss = onDismiss,
+        showClosePill = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppDimens.SpacingSpacious),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
-        ) {
+        if (availableLutChoices.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.matrix_tile_config_title, tile.slotIndex + 1),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            if (availableLutChoices.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.matrix_tile_config_lut),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
-                    items(availableLutChoices, key = { "lut_cfg_${it.first}" }) { (id, label) ->
-                        val active = id == chosenLutId
-                        SzlPillBadge(
-                            text = label,
-                            style = if (active) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                            leadingIcon = if (active) MaterialTheme.icons.statusCheck else null,
-                            enforceMinTouchTarget = false,
-                            onClick = { chosenLutId = id }
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.matrix_tile_config_algo),
+                text = stringResource(R.string.matrix_tile_config_lut),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
-                items(ColorTransferMethod.entries, key = { "algo_cfg_${it.key}" }) { method ->
-                    val active = method == chosenMethod
-                    SzlPillBadge(
-                        text = stringResource(method.displayNameRes),
-                        style = if (active) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
+                items(availableLutChoices, key = { "lut_cfg_${it.first}" }) { (id, label) ->
+                    val active = id == chosenLutId
+                    SzlTactileChip(
+                        label = label,
+                        selected = active,
                         leadingIcon = if (active) MaterialTheme.icons.statusCheck else null,
-                        enforceMinTouchTarget = false,
-                        onClick = { chosenMethod = method }
+                        onClick = { chosenLutId = id }
                     )
                 }
             }
+        }
 
-            Button(
-                onClick = { onConfirm(chosenLutId, chosenMethod) },
-                shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = AppDimens.ButtonHeightStandard)
-            ) {
-                Text(
-                    text = stringResource(R.string.ref_info_btn_apply),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+        Text(
+            text = stringResource(R.string.matrix_tile_config_algo),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
+            items(ColorTransferMethod.entries, key = { "algo_cfg_${it.key}" }) { method ->
+                val active = method == chosenMethod
+                SzlTactileChip(
+                    label = stringResource(method.displayNameRes),
+                    selected = active,
+                    leadingIcon = if (active) MaterialTheme.icons.statusCheck else null,
+                    onClick = { chosenMethod = method }
                 )
             }
+        }
+
+        Button(
+            onClick = { onConfirm(chosenLutId, chosenMethod) },
+            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = AppDimens.ButtonHeightStandard)
+        ) {
+            Text(
+                text = stringResource(R.string.ref_info_btn_apply),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

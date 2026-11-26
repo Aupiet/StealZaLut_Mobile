@@ -6,6 +6,7 @@ import com.stealzalut.mobile.data.cache.LruCacheManager
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.core.diagnostics.suspendRunCatching
 import com.stealzalut.mobile.data.model.ColorTransferMethod
+import com.stealzalut.mobile.data.model.CustomLutThemeConfig
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.ui.theme.AppThemes
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,12 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_SELECTED_THEME_ID = "key_selected_theme_id"
         private const val KEY_DEVELOPER_MODE = "key_developer_mode"
         private const val KEY_EXPORT_COLOR_SPACE = "key_export_color_space"
+        private const val KEY_CUSTOM_LUT_THEME_NAME = "key_custom_lut_theme_name"
+        private const val KEY_CUSTOM_LUT_THEME_BG = "key_custom_lut_theme_bg"
+        private const val KEY_CUSTOM_LUT_THEME_SURFACE = "key_custom_lut_theme_surface"
+        private const val KEY_CUSTOM_LUT_THEME_ACCENT = "key_custom_lut_theme_accent"
+        private const val KEY_CUSTOM_LUT_THEME_TEXT = "key_custom_lut_theme_text"
+        private const val KEY_CUSTOM_LUT_THEME_IS_DARK = "key_custom_lut_theme_is_dark"
     }
 
     private fun loadSettings(): AppSettings {
@@ -49,6 +56,19 @@ class SettingsRepository(private val context: Context) {
         val themeId = prefs.getString(KEY_SELECTED_THEME_ID, AppThemes.DEFAULT_THEME_ID) ?: AppThemes.DEFAULT_THEME_ID
         val devMode = prefs.getBoolean(KEY_DEVELOPER_MODE, false)
         val colorSpace = prefs.getString(KEY_EXPORT_COLOR_SPACE, "srgb") ?: "srgb"
+        val customLutName = prefs.getString(KEY_CUSTOM_LUT_THEME_NAME, null)
+        val customLutTheme = if (!customLutName.isNullOrBlank() && prefs.contains(KEY_CUSTOM_LUT_THEME_ACCENT)) {
+            CustomLutThemeConfig(
+                name = customLutName,
+                backgroundArgb = prefs.getLong(KEY_CUSTOM_LUT_THEME_BG, 0xFF101216L),
+                surfaceArgb = prefs.getLong(KEY_CUSTOM_LUT_THEME_SURFACE, 0xFF171A21L),
+                accentArgb = prefs.getLong(KEY_CUSTOM_LUT_THEME_ACCENT, 0xFFFFB300L),
+                onBackgroundArgb = prefs.getLong(KEY_CUSTOM_LUT_THEME_TEXT, 0xFFF0F2F5L),
+                isDark = prefs.getBoolean(KEY_CUSTOM_LUT_THEME_IS_DARK, true)
+            )
+        } else {
+            null
+        }
 
         return AppSettings(
             defaultLutSize = LutSize.fromSize(lutSizeVal),
@@ -59,14 +79,15 @@ class SettingsRepository(private val context: Context) {
             exportQuality = quality,
             selectedThemeId = themeId,
             developerMode = devMode,
-            exportColorSpace = colorSpace
+            exportColorSpace = colorSpace,
+            customLutTheme = customLutTheme
         )
     }
 
     fun getSettings(): AppSettings = _settingsFlow.value
 
     fun saveSettings(settings: AppSettings) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putInt(KEY_DEFAULT_LUT_SIZE, settings.defaultLutSize.size)
             .putString(KEY_DEFAULT_METHOD, settings.defaultMethod.key)
             .putInt(KEY_ANALYSIS_PROXY_DIM, settings.analysisProxyDim)
@@ -76,7 +97,17 @@ class SettingsRepository(private val context: Context) {
             .putString(KEY_SELECTED_THEME_ID, settings.selectedThemeId)
             .putBoolean(KEY_DEVELOPER_MODE, settings.developerMode)
             .putString(KEY_EXPORT_COLOR_SPACE, settings.exportColorSpace)
-            .apply()
+        val custom = settings.customLutTheme
+        if (custom != null) {
+            editor
+                .putString(KEY_CUSTOM_LUT_THEME_NAME, custom.name)
+                .putLong(KEY_CUSTOM_LUT_THEME_BG, custom.backgroundArgb)
+                .putLong(KEY_CUSTOM_LUT_THEME_SURFACE, custom.surfaceArgb)
+                .putLong(KEY_CUSTOM_LUT_THEME_ACCENT, custom.accentArgb)
+                .putLong(KEY_CUSTOM_LUT_THEME_TEXT, custom.onBackgroundArgb)
+                .putBoolean(KEY_CUSTOM_LUT_THEME_IS_DARK, custom.isDark)
+        }
+        editor.apply()
         _settingsFlow.value = settings
     }
 

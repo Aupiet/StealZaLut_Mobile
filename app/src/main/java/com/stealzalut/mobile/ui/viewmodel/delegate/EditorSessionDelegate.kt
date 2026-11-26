@@ -9,6 +9,7 @@ import com.stealzalut.mobile.core.EditorClipboardHolder
 import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.core.diagnostics.launchSafely as launch
 import com.stealzalut.mobile.data.bridge.PythonBridgeRepository
+import com.stealzalut.mobile.data.cache.RecentSourcePhotosStore
 import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.data.model.EditorParamsSnapshot
 import com.stealzalut.mobile.data.model.EditorProject
@@ -20,7 +21,9 @@ import com.stealzalut.mobile.data.model.LightroomDevelopModel
 import com.stealzalut.mobile.data.model.PreviewResult
 import com.stealzalut.mobile.data.repository.SavedImageRepository
 import com.stealzalut.mobile.data.repository.ProjectRepository
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.collections.immutable.toPersistentSet
 import com.stealzalut.mobile.ui.viewmodel.ExportType
 import com.stealzalut.mobile.ui.viewmodel.PendingExport
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutUiState
@@ -121,7 +124,8 @@ class EditorSessionDelegate(
     private val projectRepository: ProjectRepository,
     private val stateFlow: MutableStateFlow<StealZaLutUiState>,
     private val scope: CoroutineScope,
-    private val decodeSampledBitmap: (path: String, maxDim: Int) -> Bitmap?
+    private val decodeSampledBitmap: (path: String, maxDim: Int) -> Bitmap?,
+    private val recentSourcePhotosStore: RecentSourcePhotosStore? = null
 ) {
     private val editorDebounceFlow = MutableSharedFlow<StandaloneEditorDebounceRequest>(replay = 1)
     private var activeStandaloneJob: Job? = null
@@ -476,6 +480,23 @@ class EditorSessionDelegate(
                     val thumbnail = withContext(Dispatchers.IO) {
                         decodeSampledBitmap(file.absolutePath, 1080)
                     }
+                    if (thumbnail != null && recentSourcePhotosStore != null) {
+                        withContext(Dispatchers.IO) {
+                            val stableId = RecentSourcePhotosStore.computeStablePhotoId(uri.toString(), thumbnail)
+                            val displayName = uri.lastPathSegment
+                                ?.substringAfterLast('/')
+                                ?.substringBeforeLast('.')
+                                ?.takeIf { it.isNotBlank() }
+                                ?: file.nameWithoutExtension
+                            recentSourcePhotosStore.recordBitmap(
+                                id = stableId,
+                                displayName = displayName,
+                                sourceUriString = uri.toString(),
+                                cachedSourcePath = file.absolutePath,
+                                bitmap = thumbnail
+                            )
+                        }
+                    }
                     undoStack.clear()
                     redoStack.clear()
                     gestureStartSnapshot = null
@@ -791,6 +812,38 @@ class EditorSessionDelegate(
         scheduleEditorPreviewUpdate()
     }
 
+    private fun effectiveRenderParams(state: StealZaLutUiState): EffectiveEditorRenderParams =
+        EditorMuteFilter.apply(
+            lightroomParams = state.editorLightroomParams,
+            cropRegion = state.editorCropRegion,
+            customLutPath = state.editorCustomLutPath,
+            mutedToolIds = state.mutedToolIds,
+            step3Exposure = state.step3Exposure,
+            step3Contrast = state.step3Contrast,
+            step3Highlights = state.step3Highlights,
+            step3Shadows = state.step3Shadows,
+            step3Temperature = state.step3Temperature,
+            step3Tint = state.step3Tint,
+            step3Vibrance = state.step3Vibrance,
+            step3Saturation = state.step3Saturation,
+            step3Clarity = state.step3Clarity,
+            step3Sharpen = state.step3Sharpen,
+            step3Grain = state.step3Grain
+        )
+
+    fun applyReEditedLut(cubePath: String, lutName: String, intensity: Float) {
+        commitCurrentStateToUndo()
+        stateFlow.update { state ->
+            state.copy(
+                editorCustomLutPath = cubePath,
+                editorCustomLutName = lutName,
+                step2Intensity = intensity.coerceIn(0.0f, 1.0f),
+                mutedToolIds = (state.mutedToolIds - EditorToolPole.PRESETS).toPersistentSet()
+            )
+        }
+        scheduleEditorPreviewUpdate()
+    }
+
     fun resetAllEditorParams() {
         commitCurrentStateToUndo()
         stateFlow.update {
@@ -798,6 +851,8 @@ class EditorSessionDelegate(
                 editorCustomLutPath = null,
                 editorCustomLutName = null,
                 selectedEditingPreset = null,
+                mutedToolIds = persistentSetOf(),
+                editorCropSubTab = 0,
                 step2Intensity = 1.0f,
                 step2LumaLock = 0.0f,
                 step2NeutralAxisLock = 0.0f,
@@ -823,33 +878,35 @@ class EditorSessionDelegate(
     }
 
     fun scheduleEditorPreviewUpdate() {
-        val src = stateFlow.value.editorSourcePath ?: return
-        val effectiveCrop = if (stateFlow.value.editorActiveTool == 0) {
-            com.stealzalut.mobile.data.model.CropRegion()
+        val state = stateFlow.value
+        val src = state.editorSourcePath ?: return
+        val eff = effectiveRenderParams(state)
+        val effectiveCrop = if (state.editorActiveTool == EditorToolPole.CROP && state.editorCropSubTab == 0) {
+            CropRegion()
         } else {
-            stateFlow.value.editorCropRegion
+            eff.cropRegion
         }
         val req = StandaloneEditorDebounceRequest(
             srcPath = src,
-            intensity = stateFlow.value.step2Intensity,
-            lumaLock = stateFlow.value.step2LumaLock,
-            neutralAxisLock = stateFlow.value.step2NeutralAxisLock,
-            skinToneLock = stateFlow.value.step2SkinToneLock,
-            extremesRolloff = stateFlow.value.step2ExtremesRolloff,
-            spatial3d = stateFlow.value.step2Spatial3d,
-            exposure = stateFlow.value.step3Exposure,
-            contrast = stateFlow.value.step3Contrast,
-            highlights = stateFlow.value.step3Highlights,
-            shadows = stateFlow.value.step3Shadows,
-            temperature = stateFlow.value.step3Temperature,
-            tint = stateFlow.value.step3Tint,
-            vibrance = stateFlow.value.step3Vibrance,
-            saturation = stateFlow.value.step3Saturation,
-            clarity = stateFlow.value.step3Clarity,
-            sharpen = stateFlow.value.step3Sharpen,
-            grain = stateFlow.value.step3Grain,
-            customLutPath = stateFlow.value.editorCustomLutPath,
-            lightroomParams = stateFlow.value.editorLightroomParams,
+            intensity = state.step2Intensity,
+            lumaLock = state.step2LumaLock,
+            neutralAxisLock = state.step2NeutralAxisLock,
+            skinToneLock = state.step2SkinToneLock,
+            extremesRolloff = state.step2ExtremesRolloff,
+            spatial3d = state.step2Spatial3d,
+            exposure = eff.step3Exposure,
+            contrast = eff.step3Contrast,
+            highlights = eff.step3Highlights,
+            shadows = eff.step3Shadows,
+            temperature = eff.step3Temperature,
+            tint = eff.step3Tint,
+            vibrance = eff.step3Vibrance,
+            saturation = eff.step3Saturation,
+            clarity = eff.step3Clarity,
+            sharpen = eff.step3Sharpen,
+            grain = eff.step3Grain,
+            customLutPath = eff.customLutPath,
+            lightroomParams = eff.lightroomParams,
             cropRegion = effectiveCrop
         )
         editorDebounceFlow.tryEmit(req)
@@ -932,30 +989,32 @@ class EditorSessionDelegate(
     }
 
     fun exportEditorCube(onSuccess: (String) -> Unit) {
-        if (stateFlow.value.isEditorExportingCube) return
-        val src = stateFlow.value.editorSourcePath ?: return
+        val state = stateFlow.value
+        if (state.isEditorExportingCube) return
+        val src = state.editorSourcePath ?: return
+        val eff = effectiveRenderParams(state)
         scope.launch {
             stateFlow.update { it.copy(isEditorExportingCube = true, errorMessage = null) }
             val res = bridgeRepository.exportEditorCube(
                 srcPath = src,
-                lutSize = stateFlow.value.lutSize,
-                intensity = stateFlow.value.step2Intensity,
-                lumaLock = stateFlow.value.step2LumaLock,
-                neutralAxisLock = stateFlow.value.step2NeutralAxisLock,
-                skinToneLock = stateFlow.value.step2SkinToneLock,
-                extremesRolloff = stateFlow.value.step2ExtremesRolloff,
-                spatial3d = stateFlow.value.step2Spatial3d,
-                exposure = stateFlow.value.step3Exposure,
-                contrast = stateFlow.value.step3Contrast,
-                highlights = stateFlow.value.step3Highlights,
-                shadows = stateFlow.value.step3Shadows,
-                temperature = stateFlow.value.step3Temperature,
-                tint = stateFlow.value.step3Tint,
-                vibrance = stateFlow.value.step3Vibrance,
-                saturation = stateFlow.value.step3Saturation,
-                customLutPath = stateFlow.value.editorCustomLutPath,
-                lightroomParams = stateFlow.value.editorLightroomParams,
-                colorSpaceKey = stateFlow.value.settings.exportColorSpace
+                lutSize = state.lutSize,
+                intensity = state.step2Intensity,
+                lumaLock = state.step2LumaLock,
+                neutralAxisLock = state.step2NeutralAxisLock,
+                skinToneLock = state.step2SkinToneLock,
+                extremesRolloff = state.step2ExtremesRolloff,
+                spatial3d = state.step2Spatial3d,
+                exposure = eff.step3Exposure,
+                contrast = eff.step3Contrast,
+                highlights = eff.step3Highlights,
+                shadows = eff.step3Shadows,
+                temperature = eff.step3Temperature,
+                tint = eff.step3Tint,
+                vibrance = eff.step3Vibrance,
+                saturation = eff.step3Saturation,
+                customLutPath = eff.customLutPath,
+                lightroomParams = eff.lightroomParams,
+                colorSpaceKey = state.settings.exportColorSpace
             )
 
             when (res) {
@@ -1002,11 +1061,13 @@ class EditorSessionDelegate(
         maxDim: Int? = null,
         onSavedImageRecorded: () -> Unit
     ) {
-        if (stateFlow.value.isEditorExportingImage) return
-        val src = stateFlow.value.editorSourcePath ?: return
-        val effFormat = format ?: stateFlow.value.settings.exportFormat
-        val effQuality = quality ?: stateFlow.value.settings.exportQuality
-        val effMaxDim = maxDim ?: stateFlow.value.settings.maxExportDim
+        val state = stateFlow.value
+        if (state.isEditorExportingImage) return
+        val src = state.editorSourcePath ?: return
+        val eff = effectiveRenderParams(state)
+        val effFormat = format ?: state.settings.exportFormat
+        val effQuality = quality ?: state.settings.exportQuality
+        val effMaxDim = maxDim ?: state.settings.maxExportDim
         scope.launch {
             stateFlow.update { it.copy(isEditorExportingImage = true, errorMessage = null) }
             val res = bridgeRepository.exportEditorImage(
@@ -1014,27 +1075,27 @@ class EditorSessionDelegate(
                 maxExportDim = effMaxDim,
                 format = effFormat,
                 quality = effQuality,
-                lutSize = stateFlow.value.lutSize,
-                intensity = stateFlow.value.step2Intensity,
-                lumaLock = stateFlow.value.step2LumaLock,
-                neutralAxisLock = stateFlow.value.step2NeutralAxisLock,
-                skinToneLock = stateFlow.value.step2SkinToneLock,
-                extremesRolloff = stateFlow.value.step2ExtremesRolloff,
-                spatial3d = stateFlow.value.step2Spatial3d,
-                exposure = stateFlow.value.step3Exposure,
-                contrast = stateFlow.value.step3Contrast,
-                highlights = stateFlow.value.step3Highlights,
-                shadows = stateFlow.value.step3Shadows,
-                temperature = stateFlow.value.step3Temperature,
-                tint = stateFlow.value.step3Tint,
-                vibrance = stateFlow.value.step3Vibrance,
-                saturation = stateFlow.value.step3Saturation,
-                clarity = stateFlow.value.step3Clarity,
-                sharpen = stateFlow.value.step3Sharpen,
-                grain = stateFlow.value.step3Grain,
-                customLutPath = stateFlow.value.editorCustomLutPath,
-                lightroomParams = stateFlow.value.editorLightroomParams,
-                cropRegion = stateFlow.value.editorCropRegion
+                lutSize = state.lutSize,
+                intensity = state.step2Intensity,
+                lumaLock = state.step2LumaLock,
+                neutralAxisLock = state.step2NeutralAxisLock,
+                skinToneLock = state.step2SkinToneLock,
+                extremesRolloff = state.step2ExtremesRolloff,
+                spatial3d = state.step2Spatial3d,
+                exposure = eff.step3Exposure,
+                contrast = eff.step3Contrast,
+                highlights = eff.step3Highlights,
+                shadows = eff.step3Shadows,
+                temperature = eff.step3Temperature,
+                tint = eff.step3Tint,
+                vibrance = eff.step3Vibrance,
+                saturation = eff.step3Saturation,
+                clarity = eff.step3Clarity,
+                sharpen = eff.step3Sharpen,
+                grain = eff.step3Grain,
+                customLutPath = eff.customLutPath,
+                lightroomParams = eff.lightroomParams,
+                cropRegion = eff.cropRegion
             )
 
             when (res) {
@@ -1055,7 +1116,7 @@ class EditorSessionDelegate(
                                 themeName = stateFlow.value.editorCustomLutName ?: "Édition Personnalisée",
                                 method = "3-stage-pipeline",
                                 intensity = stateFlow.value.step2Intensity,
-                                referenceImagePath = stateFlow.value.editorCustomLutPath,
+                                referenceImagePath = eff.customLutPath,
                                 paletteHexes = emptyList()
                             )
                             onSavedImageRecorded()
@@ -1115,6 +1176,9 @@ class EditorSessionDelegate(
                 editorCustomLutPath = null,
                 editorCustomLutName = null,
                 selectedEditingPreset = null,
+                mutedToolIds = persistentSetOf(),
+                editorActiveTool = EditorToolPole.LIGHT,
+                editorCropSubTab = 0,
                 editorLightroomParams = LightroomDevelopModel(),
                 editorCropRegion = CropRegion()
             )

@@ -27,5 +27,6 @@ data class ThemeSpec(
     val icons: SzlIconSet = RoundedSzlIconSet,
     val typography: Typography = buildTypography(fontSpec),
     val shapes: Shapes = Shapes,
-    val isDark: Boolean = true
+    val isDark: Boolean = true,
+    val customName: String? = null
 )

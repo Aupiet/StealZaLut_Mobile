@@ -258,7 +258,7 @@ class PresetLibraryDelegate(
     }
 
     fun setProfileTab(tabIndex: Int) {
-        stateFlow.update { it.copy(profileSelectedTab = tabIndex) }
+        stateFlow.update { it.copy(profileSelectedTab = tabIndex.coerceIn(0, 1)) }
     }
 
     fun loadSavedImages() {

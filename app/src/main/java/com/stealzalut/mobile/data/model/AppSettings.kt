@@ -26,5 +26,6 @@ data class AppSettings(
     val selectedThemeId: String = AppThemes.DEFAULT_THEME_ID,
     val selectedIconSetId: String = "rounded",
     val developerMode: Boolean = false,
-    val exportColorSpace: String = "srgb"
+    val exportColorSpace: String = "srgb",
+    val customLutTheme: CustomLutThemeConfig? = null
 )

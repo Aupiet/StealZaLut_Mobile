@@ -77,11 +77,14 @@ import com.stealzalut.mobile.ui.components.DoubleViewComparison
 import com.stealzalut.mobile.ui.components.ExplorerSkeletonCard
 import com.stealzalut.mobile.ui.components.LiveLutFilmstrip
 import com.stealzalut.mobile.ui.components.LookMatrixGrid
-import com.stealzalut.mobile.ui.components.PresetThumbnailImage
-import com.stealzalut.mobile.ui.components.SzlEmptyState
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlMediaCard
 import com.stealzalut.mobile.ui.components.SzlPillBadge
 import com.stealzalut.mobile.ui.components.SzlPillStyle
 import com.stealzalut.mobile.ui.components.SzlSlider
+import com.stealzalut.mobile.ui.components.SzlSubTabBar
+import com.stealzalut.mobile.ui.components.SzlSubTabItem
+import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.components.parseHexSafely
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
@@ -390,7 +393,7 @@ private fun StudioLiveTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingSmall),
+                    .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingExtraSmall),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -404,18 +407,17 @@ private fun StudioLiveTopBar(
                 )
 
                 if (state.isSearchFocused) {
-                    SzlPillBadge(
-                        text = stringResource(R.string.explorer_close_search),
-                        style = SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.explorer_close_search),
                         onClick = onCloseExplorerSearch
                     )
                 } else {
-                    SzlPillBadge(
-                        text = stringResource(R.string.explorer_btn_image_to_preset),
-                        style = SzlPillStyle.ACTIVE_PRIMARY,
-                        enforceMinTouchTarget = false,
-                        onClick = onLaunchExternalPresetPicker
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.explorer_btn_image_to_preset),
+                        onClick = onLaunchExternalPresetPicker,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        borderColor = null
                     )
                 }
             }
@@ -653,61 +655,16 @@ private fun LooksLibraryContent(
                     ) {
                         items(state.savedPresets, key = { it.id }) { preset ->
                             val isSelected = state.activeLutId == preset.id
-                            val shape = RoundedCornerShape(AppDimens.CornerRadiusCard)
-                            Surface(
-                                shape = shape,
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    width = if (isSelected) AppDimens.BorderMedium else AppDimens.BorderThin,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier
-                                    .size(
-                                        width = AppDimens.PresetCardWidth,
-                                        height = AppDimens.PresetCardImageHeight + AppDimens.SpacingHuge + AppDimens.SpacingSmall
-                                    )
-                                    .clip(shape)
-                                    .clickable(role = Role.Button) { onPresetSelected(preset) }
-                            ) {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    PresetThumbnailImage(
-                                        thumbnailPath = preset.thumbnailPath,
-                                        referenceImagePath = preset.referenceImagePath,
-                                        paletteHexes = preset.paletteHexes,
-                                        contentDescription = preset.name,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(AppDimens.PresetCardImageHeight)
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = AppDimens.SpacingSmall,
-                                                vertical = AppDimens.SpacingExtraSmall
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
-                                    ) {
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = MaterialTheme.icons.statusCheck,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(AppDimens.IconMicro)
-                                            )
-                                        }
-                                        Text(
-                                            text = preset.name,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
+                            SzlMediaCard(
+                                title = preset.name,
+                                thumbnailPath = preset.thumbnailPath,
+                                referenceImagePath = preset.referenceImagePath,
+                                paletteHexes = preset.paletteHexes,
+                                selected = isSelected,
+                                thumbnailHeight = AppDimens.PresetCardImageHeight,
+                                onClick = { onPresetSelected(preset) },
+                                modifier = Modifier.width(AppDimens.PresetCardWidth)
+                            )
                         }
                     }
                 }
@@ -781,47 +738,28 @@ private fun SettingsAutoContent(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
-                // Row 1: `[Subtil | Auto | Fort]` segmented container + `[Reset]`
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(AppDimens.SpacingMicro),
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AutoSegmentPill(
-                                label = stringResource(R.string.studio_live_profile_subtle),
-                                selected = state.autoProfile == AutoLutProfile.SUBTLE,
-                                onClick = { onRunAutoLut(AutoLutProfile.SUBTLE) }
-                            )
-                            AutoSegmentPill(
-                                label = stringResource(R.string.studio_live_profile_balanced),
-                                selected = state.autoProfile == AutoLutProfile.BALANCED,
-                                onClick = { onRunAutoLut(AutoLutProfile.BALANCED) }
-                            )
-                            AutoSegmentPill(
-                                label = stringResource(R.string.studio_live_profile_cinema),
-                                selected = state.autoProfile == AutoLutProfile.CINEMA,
-                                onClick = { onRunAutoLut(AutoLutProfile.CINEMA) }
-                            )
-                        }
-                    }
-
-                    SzlPillBadge(
-                        text = stringResource(R.string.studio_live_reset_sliders),
-                        style = SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
-                        onClick = onResetSliders
-                    )
-                }
+                // Row 1: `[Subtil | Auto | Fort]` + `[Reset]` via shared SzlSubTabBar
+                SzlSubTabBar(
+                    tabs = listOf(
+                        SzlSubTabItem(
+                            id = AutoLutProfile.SUBTLE.ordinal,
+                            label = stringResource(R.string.studio_live_profile_subtle)
+                        ),
+                        SzlSubTabItem(
+                            id = AutoLutProfile.BALANCED.ordinal,
+                            label = stringResource(R.string.studio_live_profile_balanced)
+                        ),
+                        SzlSubTabItem(
+                            id = AutoLutProfile.CINEMA.ordinal,
+                            label = stringResource(R.string.studio_live_profile_cinema)
+                        )
+                    ),
+                    selectedTabId = AutoLutProfile.entries.indexOf(state.autoProfile),
+                    onSelectTab = { idx ->
+                        AutoLutProfile.entries.getOrNull(idx)?.let(onRunAutoLut)
+                    },
+                    onReset = onResetSliders
+                )
 
                 // Row 2: `[33³ | 65³ | sRGB | P3 | Rec.709 | ...]` single-line scrollable strip
                 LazyRow(
@@ -830,19 +768,20 @@ private fun SettingsAutoContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(orderedSizes, key = { "sz_${it.name}" }) { size ->
-                        SzlPillBadge(
-                            text = stringResource(R.string.studio_lut_grid_cube_short, size.size),
-                            style = if (state.lutSize == size) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
+                        SzlTactileChip(
+                            label = stringResource(R.string.studio_lut_grid_cube_short, size.size),
+                            selected = state.lutSize == size,
+                            useMonoFont = true,
+                            unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onLutSizeSelected(size) }
                         )
                     }
                     items(RgbSpaces.CUBE_SPACES, key = { "spc_${it.key}" }) { space ->
                         val isSelected = state.exportColorSpaceKey.equals(space.key, ignoreCase = true)
-                        SzlPillBadge(
-                            text = space.hostName,
-                            style = if (isSelected) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
+                        SzlTactileChip(
+                            label = space.hostName,
+                            selected = isSelected,
+                            unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onColorSpaceSelected(space.key) }
                         )
                     }
@@ -851,10 +790,10 @@ private fun SettingsAutoContent(
                             ColorTransferMethod.LOOK -> stringResource(R.string.studio_live_method_look_short)
                             else -> method.key.uppercase()
                         }
-                        SzlPillBadge(
-                            text = shortName,
-                            style = if (state.activeMethod == method) SzlPillStyle.PRIMARY_CONTAINER else SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
+                        SzlTactileChip(
+                            label = shortName,
+                            selected = state.activeMethod == method,
+                            unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onMethodSelected(method) }
                         )
                     }
@@ -934,34 +873,6 @@ private fun SettingsAutoContent(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AutoSegmentPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
-            .clickable(role = Role.Tab, onClick = onClick)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(
-                horizontal = AppDimens.SpacingLarge,
-                vertical = AppDimens.SpacingExtraSmall
-            )
-        )
     }
 }
 

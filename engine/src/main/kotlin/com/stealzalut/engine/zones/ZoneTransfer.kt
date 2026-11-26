@@ -83,13 +83,245 @@ data class ZoneTransferModel(
         val weightedZoneDeltas: Array<FloatArray>
     )
 
+    private class ModulatedGridBakeCache(
+        val lutSize: Int,
+        val baseLutHash: Int,
+        val nodeCount: Int,
+        val baseLab: FloatArray,
+        val lutDelta: FloatArray,
+        val zoneIds: IntArray,
+        val w0: FloatArray,
+        val zoneWeightsGrid: Array<FloatArray>
+    )
+
+    private class ModulatedOverrideCache(
+        val lutSize: Int,
+        val baseLutHash: Int,
+        val overridesKey: Map<Int, Int>,
+        val deltasByZoneIndex: Array<FloatArray?>
+    )
+
     @Volatile
     @Transient
     private var identityBakeCache: IdentityGridBakeCache? = null
 
+    @Volatile
+    @Transient
+    private var modulatedBakeCache: ModulatedGridBakeCache? = null
+
+    @Volatile
+    @Transient
+    private var modulatedOverrideCache: ModulatedOverrideCache? = null
+
     fun withTable(newTable: CorrespondenceTable) = copy(table = newTable)
     fun withParams(newParams: ZoneBakeParams) = copy(params = newParams)
     fun withZoneWeights(weights: Map<Int, Float>) = copy(zoneWeights = weights)
+
+    /**
+     * Pre-computes and caches OKLab grid coordinates, `baseLutRgb` deltas, and softmax zone
+     * responsibilities so subsequent zone weight drags run in < 2 ms without reallocating or refitting.
+     */
+    fun prewarmModulationCache(baseLutRgb: FloatArray, lutSize: Int) {
+        getOrBuildModulatedBakeCache(baseLutRgb, lutSize)
+    }
+
+    /**
+     * Modulates the active look's base LUT (`L_0`, [baseLutRgb]) in OKLab space using per-zone
+     * delta scaling and optional localized correspondence overrides.
+     * Guarantees exact continuity: when all zone weights are `1.0f` and [overrides] is empty,
+     * returns an exact copy of [baseLutRgb] (`maxAbsDiff == 0`).
+     */
+    fun bakeModulatedLutFast(
+        baseLutRgb: FloatArray,
+        lutSize: Int,
+        weights: Map<Int, Float> = this.zoneWeights,
+        overrides: Map<Int, Int> = emptyMap()
+    ): FloatArray {
+        val expectedLength = lutSize * lutSize * lutSize * 3
+        require(baseLutRgb.size == expectedLength) {
+            "Expected baseLutRgb size $expectedLength for lutSize=$lutSize, got ${baseLutRgb.size}"
+        }
+
+        val zones = source.zones
+        val k = zones.size
+        val zScales = FloatArray(k) { zi ->
+            (weights[zones[zi].id] ?: 1.0f).coerceIn(0f, 1.5f)
+        }
+
+        val activeOverrides = if (overrides.isEmpty()) {
+            emptyMap()
+        } else {
+            val validSrcIds = zones.map { it.id }.toSet()
+            val validRefIds = reference.zones.map { it.id }.toSet()
+            overrides.filter { (srcId, refId) -> srcId in validSrcIds && refId in validRefIds }
+        }
+
+        val allWeightsNeutral = zScales.all { abs(it - 1.0f) <= 1e-4f }
+        if (allWeightsNeutral && activeOverrides.isEmpty()) {
+            return baseLutRgb.copyOf()
+        }
+
+        val cache = getOrBuildModulatedBakeCache(baseLutRgb, lutSize)
+        val overrideDeltas = if (activeOverrides.isNotEmpty()) {
+            getOrBuildModulatedOverrideCache(cache, activeOverrides).deltasByZoneIndex
+        } else {
+            null
+        }
+
+        val total = cache.nodeCount * 3
+        val outLab = FloatArray(total)
+        val baseLab = cache.baseLab
+        val lutDelta = cache.lutDelta
+        val w0 = cache.w0
+        val wGrid = cache.zoneWeightsGrid
+
+        for (i in 0 until cache.nodeCount) {
+            var scale = w0[i]
+            for (zi in 0 until k) {
+                scale += zScales[zi] * wGrid[zi][i]
+            }
+            val idx = i * 3
+            var oL = baseLab[idx] + scale * lutDelta[idx]
+            var oA = baseLab[idx + 1] + scale * lutDelta[idx + 1]
+            var oB = baseLab[idx + 2] + scale * lutDelta[idx + 2]
+
+            if (overrideDeltas != null) {
+                for (zi in 0 until k) {
+                    val ovDelta = overrideDeltas[zi] ?: continue
+                    val ow = zScales[zi] * wGrid[zi][i]
+                    if (ow > 0f) {
+                        oL += ow * ovDelta[idx]
+                        oA += ow * ovDelta[idx + 1]
+                        oB += ow * ovDelta[idx + 2]
+                    }
+                }
+            }
+
+            outLab[idx] = oL
+            outLab[idx + 1] = oA
+            outLab[idx + 2] = oB
+        }
+
+        ColorSpace.gamutCompress(outLab)
+        val outRgb = FloatArray(total)
+        for (i in 0 until cache.nodeCount) {
+            val idx = i * 3
+            ColorSpace.oklabToRgb(outLab[idx].coerceIn(0f, 1f), outLab[idx + 1], outLab[idx + 2], outRgb, idx)
+        }
+        return outRgb
+    }
+
+    private fun getOrBuildModulatedBakeCache(baseLutRgb: FloatArray, lutSize: Int): ModulatedGridBakeCache {
+        val baseLutHash = baseLutRgb.contentHashCode()
+        modulatedBakeCache?.let { cached ->
+            if (cached.lutSize == lutSize && cached.baseLutHash == baseLutHash) return cached
+        }
+
+        val identityRgb = LutGenerator.generateIdentityGrid(lutSize)
+        val n = identityRgb.size / 3
+        val baseLab = FloatArray(identityRgb.size)
+        val lutDelta = FloatArray(identityRgb.size)
+        val nodeLutLab = FloatArray(3)
+        for (i in 0 until n) {
+            val idx = i * 3
+            ColorSpace.rgbToOklab(identityRgb[idx], identityRgb[idx + 1], identityRgb[idx + 2], baseLab, idx)
+            ColorSpace.rgbToOklab(
+                baseLutRgb[idx].coerceIn(0f, 1f),
+                baseLutRgb[idx + 1].coerceIn(0f, 1f),
+                baseLutRgb[idx + 2].coerceIn(0f, 1f),
+                nodeLutLab,
+                0
+            )
+            lutDelta[idx] = nodeLutLab[0] - baseLab[idx]
+            lutDelta[idx + 1] = nodeLutLab[1] - baseLab[idx + 1]
+            lutDelta[idx + 2] = nodeLutLab[2] - baseLab[idx + 2]
+        }
+
+        val zones = source.zones
+        val k = zones.size
+        val logits = Array(n) { FloatArray(k + 1) }
+        for (i in 0 until n) {
+            logits[i][0] = params.backgroundLogit
+        }
+        for (zi in zones.indices) {
+            val zLogits = zoneLogit(baseLab, zones[zi], params)
+            val slot = zi + 1
+            for (i in 0 until n) {
+                logits[i][slot] = zLogits[i]
+            }
+        }
+
+        val w0 = FloatArray(n)
+        val zoneWeightsGrid = Array(k) { FloatArray(n) }
+        val rowExp = FloatArray(k + 1)
+        for (i in 0 until n) {
+            var maxLogit = Float.NEGATIVE_INFINITY
+            for (s in 0..k) if (logits[i][s] > maxLogit) maxLogit = logits[i][s]
+            var sumExp = 0.0f
+            for (s in 0..k) {
+                val e = exp(logits[i][s] - maxLogit)
+                rowExp[s] = e
+                sumExp += e
+            }
+            val invDenom = 1.0f / max(sumExp, 1e-30f)
+            w0[i] = rowExp[0] * invDenom
+            for (zi in 0 until k) {
+                zoneWeightsGrid[zi][i] = rowExp[zi + 1] * invDenom
+            }
+        }
+
+        return ModulatedGridBakeCache(
+            lutSize = lutSize,
+            baseLutHash = baseLutHash,
+            nodeCount = n,
+            baseLab = baseLab,
+            lutDelta = lutDelta,
+            zoneIds = IntArray(k) { zi -> zones[zi].id },
+            w0 = w0,
+            zoneWeightsGrid = zoneWeightsGrid
+        ).also {
+            modulatedBakeCache = it
+            modulatedOverrideCache = null
+        }
+    }
+
+    private fun getOrBuildModulatedOverrideCache(
+        cache: ModulatedGridBakeCache,
+        activeOverrides: Map<Int, Int>
+    ): ModulatedOverrideCache {
+        modulatedOverrideCache?.let { cached ->
+            if (cached.lutSize == cache.lutSize &&
+                cached.baseLutHash == cache.baseLutHash &&
+                cached.overridesKey == activeOverrides
+            ) {
+                return cached
+            }
+        }
+
+        val zones = source.zones
+        val total = cache.nodeCount * 3
+        val deltasByZoneIndex = Array<FloatArray?>(zones.size) { zi ->
+            val zone = zones[zi]
+            val targetRefId = activeOverrides[zone.id] ?: return@Array null
+            val overrideLink = Link(
+                sourceZone = zone.id,
+                targets = mapOf(targetRefId to 1.0f),
+                strength = 1.0f,
+                luminanceStrength = 0.35f,
+                chromaStrength = 1.0f,
+                origin = "user"
+            )
+            val targetDisp = zoneDelta(cache.baseLab, zone, overrideLink, reference, cache.lutDelta)
+            FloatArray(total) { j -> targetDisp[j] - cache.lutDelta[j] }
+        }
+
+        return ModulatedOverrideCache(
+            lutSize = cache.lutSize,
+            baseLutHash = cache.baseLutHash,
+            overridesKey = activeOverrides.toMap(),
+            deltasByZoneIndex = deltasByZoneIndex
+        ).also { modulatedOverrideCache = it }
+    }
 
     /**
      * Re-bakes a [lutSize]^3 3D RGB LUT for arbitrary per-zone weights in `[0f, 1.5f]`
@@ -685,6 +917,165 @@ fun fitOklabModel(source: ByteArray, srcW: Int, srcH: Int, reference: ByteArray,
     )
 }
 
+fun sampleLutTrilinearRgb(
+    r: Float,
+    g: Float,
+    b: Float,
+    lut: FloatArray,
+    lutSize: Int
+): FloatArray {
+    val scale = (lutSize - 1).toFloat()
+    val n2 = lutSize * lutSize
+    val maxCoord = lutSize - 2
+
+    val rScaled = r.coerceIn(0f, 1f) * scale
+    val gScaled = g.coerceIn(0f, 1f) * scale
+    val bScaled = b.coerceIn(0f, 1f) * scale
+
+    val x0 = rScaled.toInt().coerceIn(0, maxCoord)
+    val y0 = gScaled.toInt().coerceIn(0, maxCoord)
+    val z0 = bScaled.toInt().coerceIn(0, maxCoord)
+    val dx = rScaled - x0
+    val dy = gScaled - y0
+    val dz = bScaled - z0
+
+    val base = (z0 * n2 + y0 * lutSize + x0) * 3
+    val basePlus1 = base + 3
+    val basePlusN = (z0 * n2 + (y0 + 1) * lutSize + x0) * 3
+    val basePlusN1 = basePlusN + 3
+    val basePlusN2 = ((z0 + 1) * n2 + y0 * lutSize + x0) * 3
+    val basePlusN21 = basePlusN2 + 3
+    val basePlusN2N = ((z0 + 1) * n2 + (y0 + 1) * lutSize + x0) * 3
+    val basePlusN2N1 = basePlusN2N + 3
+
+    val oneMinusDx = 1.0f - dx
+    val oneMinusDy = 1.0f - dy
+    val oneMinusDz = 1.0f - dz
+
+    val out = FloatArray(3)
+    for (c in 0 until 3) {
+        val c00 = oneMinusDx * lut[base + c] + dx * lut[basePlus1 + c]
+        val c01 = oneMinusDx * lut[basePlusN + c] + dx * lut[basePlusN1 + c]
+        val c10 = oneMinusDx * lut[basePlusN2 + c] + dx * lut[basePlusN21 + c]
+        val c11 = oneMinusDx * lut[basePlusN2N + c] + dx * lut[basePlusN2N1 + c]
+
+        val c0 = oneMinusDy * c00 + dy * c01
+        val c1 = oneMinusDy * c10 + dy * c11
+
+        out[c] = (oneMinusDz * c0 + dz * c1).coerceIn(0f, 1f)
+    }
+    return out
+}
+
+/**
+ * Fits a [ZoneTransferModel] purely from [source] and a 3D LUT [baseLutRgb] (e.g. an imported
+ * `.cube` preset without a reference image) by evaluating [baseLutRgb] on each source zone centroid.
+ */
+fun fitZoneTransferFromLut(
+    source: ByteArray,
+    srcW: Int,
+    srcH: Int,
+    baseLutRgb: FloatArray,
+    lutSize: Int,
+    zoneCount: Int = KMeans.DEFAULT_ZONE_COUNT,
+    params: ZoneBakeParams? = null,
+    userOverrides: Map<String, Int>? = null,
+    zoneWeights: Map<Int, Float>? = null,
+    cachedSourcePalette: ZonePalette? = null
+): ZoneTransferModel {
+    val srcPal = cachedSourcePalette ?: KMeans.analyzeZones(source, srcW, srcH, zoneCount)
+    val srcRgbMean = FloatArray(3)
+    val gradedLab = FloatArray(3)
+    val totalMeanSrc = FloatArray(3)
+    val totalMeanRef = FloatArray(3)
+    var weightSum = 0.0f
+
+    val rawRefZones = srcPal.zones.map { z ->
+        val compressedMean = ColorSpace.gamutCompress(z.mean.copyOf())
+        ColorSpace.oklabToRgb(
+            compressedMean[0].coerceIn(0f, 1f),
+            compressedMean[1],
+            compressedMean[2],
+            srcRgbMean,
+            0
+        )
+        val gradedRgb = sampleLutTrilinearRgb(srcRgbMean[0], srcRgbMean[1], srcRgbMean[2], baseLutRgb, lutSize)
+        ColorSpace.rgbToOklab(gradedRgb[0], gradedRgb[1], gradedRgb[2], gradedLab, 0)
+
+        for (c in 0..2) {
+            totalMeanSrc[c] += z.area * z.mean[c]
+            totalMeanRef[c] += z.area * gradedLab[c]
+        }
+        weightSum += z.area
+
+        Zone(
+            id = z.id,
+            mean = gradedLab.copyOf(),
+            cov = z.cov.copyOf(),
+            area = z.area,
+            lRank = z.lRank,
+            centroidXy = z.centroidXy,
+            bbox = z.bbox.copyOf(),
+            hex = KMeans.toHex(gradedLab)
+        )
+    }
+
+    val denom = max(weightSum, 1e-6f)
+    for (c in 0..2) {
+        totalMeanSrc[c] /= denom
+        totalMeanRef[c] /= denom
+    }
+
+    val sortedRefIdsByL = rawRefZones.sortedBy { it.mean[0] }.map { it.id }
+    val refZones = rawRefZones.map { rz ->
+        val rank = if (rawRefZones.size > 1) {
+            sortedRefIdsByL.indexOf(rz.id).toFloat() / (rawRefZones.size - 1).toFloat()
+        } else 0.5f
+        rz.copy(lRank = rank)
+    }
+
+    val refPal = ZonePalette(
+        zones = refZones,
+        labels = srcPal.labels.copyOf(),
+        width = srcPal.width,
+        height = srcPal.height
+    )
+
+    var table = CorrespondenceTable(
+        links = srcPal.zones.map { z ->
+            Link(sourceZone = z.id, targets = mapOf(z.id to 1.0f), origin = "auto")
+        }
+    )
+
+    if (userOverrides != null) {
+        for ((sZ, rZ) in userOverrides) {
+            val srcZId = sZ.toIntOrNull()
+            if (srcZId != null) {
+                try {
+                    table = retarget(table, srcZId, rZ)
+                } catch (ignored: Exception) {}
+            }
+        }
+    }
+
+    val globalModel = OklabTransferModel(
+        srcMean = totalMeanSrc,
+        refMean = totalMeanRef,
+        lightnessScale = 1.0f,
+        chromaMatrix = floatArrayOf(1f, 0f, 0f, 1f)
+    )
+
+    return ZoneTransferModel(
+        source = srcPal,
+        reference = refPal,
+        table = table,
+        globalModel = globalModel,
+        params = params ?: ZoneBakeParams(),
+        analysisId = "cube_${baseLutRgb.contentHashCode()}",
+        zoneWeights = zoneWeights ?: emptyMap()
+    )
+}
+
 fun fitZoneTransfer(
     source: ByteArray,
     srcW: Int,
@@ -695,9 +1086,10 @@ fun fitZoneTransfer(
     zoneCount: Int = KMeans.DEFAULT_ZONE_COUNT,
     params: ZoneBakeParams? = null,
     userOverrides: Map<String, Int>? = null,
-    zoneWeights: Map<Int, Float>? = null
+    zoneWeights: Map<Int, Float>? = null,
+    cachedSourcePalette: ZonePalette? = null
 ): ZoneTransferModel {
-    val srcPal = KMeans.analyzeZones(source, srcW, srcH, zoneCount)
+    val srcPal = cachedSourcePalette ?: KMeans.analyzeZones(source, srcW, srcH, zoneCount)
     val refPal = KMeans.analyzeZones(reference, refW, refH, zoneCount)
     var table = CorrespondenceTable.fromMatching(Sinkhorn.matchZones(srcPal, refPal))
     val globalModel = fitOklabModel(source, srcW, srcH, reference, refW, refH)

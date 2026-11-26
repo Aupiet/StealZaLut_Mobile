@@ -38,6 +38,7 @@ import com.stealzalut.engine.zones.Sinkhorn
 import com.stealzalut.engine.zones.ZonePalette
 import com.stealzalut.engine.zones.ZoneTransferModel
 import com.stealzalut.engine.zones.fitZoneTransfer
+import com.stealzalut.engine.zones.fitZoneTransferFromLut
 import kotlinx.coroutines.delay
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.StealZaLutApplication
@@ -355,7 +356,12 @@ internal fun promoteTileToStudioState(
     val nextIntensity = overrides?.intensity ?: current.intensity
     val updatedItems = current.filmstripItems.map { item ->
         if (item.id == targetLutId && !item.isOriginal) {
-            item.copy(rawLut = tile.rawLut, methodKey = tile.method.key, intensity = nextIntensity)
+            item.copy(
+                rawLut = tile.rawLut,
+                baseRawLut = tile.rawLut,
+                methodKey = tile.method.key,
+                intensity = nextIntensity
+            )
         } else {
             item
         }
@@ -370,6 +376,11 @@ internal fun promoteTileToStudioState(
         preserveVivid = overrides?.preserveVivid ?: current.preserveVivid,
         smoothSigma = overrides?.smoothSigma ?: current.smoothSigma,
         filmstripItems = updatedItems,
+        zoneOverrides = emptyMap(),
+        zoneWeights = emptyMap(),
+        selectedZoneWeight = 1.0f,
+        isZoneMaskVisible = false,
+        zoneMaskBitmap = null,
         viewportMode = StudioViewportMode.ORIG_SPLIT,
         activeTab = StudioLiveTab.SETTINGS,
         editingMatrixConfigTileId = null,
@@ -553,6 +564,7 @@ class StudioLiveViewModel(
     private var cachedSourceZonePalette: ZonePalette? = null
     private val cachedZoneModels = HashMap<String, ZoneTransferModel>()
     private var zoneWeightJob: Job? = null
+    private var methodSwitchJob: Job? = null
     private val remoteInfoAnalysisCache = HashMap<String, LocalColorAnalysis>()
     private var renderJob: Job? = null
     private var slotARenderJob: Job? = null
@@ -703,7 +715,7 @@ class StudioLiveViewModel(
                                 item.lutSize
                             )
                         } else {
-                            item.rawLut
+                            item.baseRawLut
                         }
                         val thumb = BatchLutPreviewer.renderBatch(
                             sourceRgb = proxyRgb,
@@ -711,7 +723,7 @@ class StudioLiveViewModel(
                             height = ph,
                             items = listOf(LutPreviewItem(item.id, nextLut, item.lutSize))
                         ).firstOrNull()?.let { rgbToBitmap(it.rgb, it.width, it.height) }
-                        item.copy(rawLut = nextLut, previewBitmap = thumb)
+                        item.copy(rawLut = nextLut, baseRawLut = nextLut, previewBitmap = thumb)
                     }
                 }
             } else {
@@ -978,12 +990,18 @@ class StudioLiveViewModel(
         val current = _uiState.value
         zoneWeightJob?.cancel()
         activeReferenceProxy = item.referenceProxy
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val restoredFilmstrip = state.filmstripItems.map { fs ->
+                if (!fs.isOriginal && fs.rawLut !== fs.baseRawLut) {
+                    fs.copy(rawLut = fs.baseRawLut)
+                } else fs
+            }
+            state.copy(
                 activeLutId = item.id,
                 inlineIntensityLutId = null,
                 intensity = if (item.isOriginal) 0f else item.intensity,
                 activeMethod = ColorTransferMethod.fromKey(item.methodKey),
+                filmstripItems = restoredFilmstrip,
                 zoneOverrides = emptyMap(),
                 zoneWeights = emptyMap(),
                 selectedZoneWeight = 1.0f,
@@ -1197,60 +1215,52 @@ class StudioLiveViewModel(
     private fun resolveZoneIdForIndex(state: StudioLiveUiState, zoneIndex: Int): Int =
         state.zoneTransferSummary?.sourceZones?.getOrNull(zoneIndex)?.id ?: (zoneIndex.coerceAtLeast(0) + 1)
 
-    private fun zoneModelCacheKey(lutId: String, overrides: Map<Int, Int>): String {
-        val ov = overrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
-        return "$activeSourceId|$lutId|$ov"
-    }
-
-    private fun resolveZoneTargetProxy(
-        srcRgb: ByteArray,
-        sw: Int,
-        sh: Int,
-        activeItem: FilmstripLutItem?,
-        state: StudioLiveUiState
-    ): DecodedRgbImage? {
-        activeItem?.referenceProxy?.let { return it }
-        activeReferenceProxy?.let { return it }
-        if (activeItem == null || activeItem.isOriginal) return null
-        val baselineItem = activeItem.copy(rawLut = activeItem.baseRawLut)
-        val refinedLut = buildRefinedActiveLut(baselineItem, state, bakeIntensity = true)
-        val gradedRgb = applyLutToRgbProxy(srcRgb, refinedLut, activeItem.lutSize)
-        return DecodedRgbImage(gradedRgb, sw, sh, false)
-    }
+    private fun zoneModelCacheKey(activeItem: FilmstripLutItem): String =
+        "$activeSourceId|${activeItem.id}|${activeItem.baseRawLut.contentHashCode()}"
 
     private suspend fun getOrFitZoneModel(
         srcRgb: ByteArray,
         sw: Int,
         sh: Int,
         activeItem: FilmstripLutItem?,
-        state: StudioLiveUiState,
-        overrides: Map<Int, Int>
+        @Suppress("UNUSED_PARAMETER") state: StudioLiveUiState,
+        @Suppress("UNUSED_PARAMETER") overrides: Map<Int, Int>
     ): ZoneTransferModel? {
         if (activeItem == null || activeItem.isOriginal) return null
-        val cacheKey = zoneModelCacheKey(activeItem.id, overrides)
+        val cacheKey = zoneModelCacheKey(activeItem)
         cachedZoneModels[cacheKey]?.let { return it }
+        val existingSourcePalette = cachedSourceZonePalette
+        val refProxy = activeItem.referenceProxy ?: activeReferenceProxy
         val fitted = withContext(Dispatchers.Default) {
-            val refProxy = resolveZoneTargetProxy(srcRgb, sw, sh, activeItem, state) ?: return@withContext null
-            val resizedRef = KMeans.resizeBilinear(refProxy.pixels, refProxy.width, refProxy.height, sw, sh)
-            val strOverrides = overrides.mapKeys { it.key.toString() }.ifEmpty { null }
-            val model = fitZoneTransfer(
-                source = srcRgb,
-                srcW = sw,
-                srcH = sh,
-                reference = resizedRef,
-                refW = sw,
-                refH = sh,
-                zoneCount = ZONE_COUNT,
-                userOverrides = strOverrides
-            )
-            // Pre-warm softmax weights on the active LUT size grid once so slider drags run < 2 ms.
-            model.bakeIdentityLutFast(activeItem.lutSize, state.zoneWeights)
+            val model = if (refProxy != null) {
+                val resizedRef = KMeans.resizeBilinear(refProxy.pixels, refProxy.width, refProxy.height, sw, sh)
+                fitZoneTransfer(
+                    source = srcRgb,
+                    srcW = sw,
+                    srcH = sh,
+                    reference = resizedRef,
+                    refW = sw,
+                    refH = sh,
+                    zoneCount = ZONE_COUNT,
+                    cachedSourcePalette = existingSourcePalette
+                )
+            } else {
+                fitZoneTransferFromLut(
+                    source = srcRgb,
+                    srcW = sw,
+                    srcH = sh,
+                    baseLutRgb = activeItem.baseRawLut,
+                    lutSize = activeItem.lutSize,
+                    zoneCount = ZONE_COUNT,
+                    cachedSourcePalette = existingSourcePalette
+                )
+            }
+            // Pre-warm OKLab L_0 delta + softmax weights on baseRawLut once so slider drags run < 2 ms.
+            model.prewarmModulationCache(activeItem.baseRawLut, activeItem.lutSize)
             model
         }
-        if (fitted != null) {
-            cachedZoneModels[cacheKey] = fitted
-            cachedSourceZonePalette = fitted.source
-        }
+        cachedZoneModels[cacheKey] = fitted
+        cachedSourceZonePalette = fitted.source
         return fitted
     }
 
@@ -1435,7 +1445,12 @@ class StudioLiveViewModel(
         viewModelScope.launch {
             val model = getOrFitZoneModel(srcRgb, sw, sh, activeItem, stateSnapshot, overrides) ?: return@launch
             val zonedLut = withContext(Dispatchers.Default) {
-                model.bakeIdentityLutFast(activeItem.lutSize, weights)
+                model.bakeModulatedLutFast(
+                    baseLutRgb = activeItem.baseRawLut,
+                    lutSize = activeItem.lutSize,
+                    weights = weights,
+                    overrides = overrides
+                )
             }
             _uiState.update { state ->
                 val updated = state.filmstripItems.map { item ->
@@ -1511,7 +1526,12 @@ class StudioLiveViewModel(
         zoneWeightJob = viewModelScope.launch {
             val model = getOrFitZoneModel(srcRgb, sw, sh, activeItem, current, overridesSnapshot) ?: return@launch
             val zonedLut = withContext(Dispatchers.Default) {
-                model.bakeIdentityLutFast(activeItem.lutSize, nextWeights)
+                model.bakeModulatedLutFast(
+                    baseLutRgb = activeItem.baseRawLut,
+                    lutSize = activeItem.lutSize,
+                    weights = nextWeights,
+                    overrides = overridesSnapshot
+                )
             }
             _uiState.update { state ->
                 val updated = state.filmstripItems.map { item ->
@@ -1665,6 +1685,65 @@ class StudioLiveViewModel(
                     activeLutId = newId,
                     activeTab = nextTab,
                     viewportMode = StudioViewportMode.ORIG_SPLIT,
+                    isGradedImageSaved = false,
+                    exportedCubePath = null
+                )
+            }
+            renderActivePreview()
+        }
+    }
+
+    fun loadExternalCubeForReEdit(
+        cubePath: String,
+        label: String,
+        initialIntensity: Float
+    ) {
+        val srcRgb = sourceProxyRgb ?: return
+        val sw = sourceProxyW
+        val sh = sourceProxyH
+        val targetIntensity = initialIntensity.coerceIn(0f, 1f)
+
+        val presetMatch = _uiState.value.savedPresets.firstOrNull { preset ->
+            preset.cubeFilePath == cubePath || preset.name.equals(label, ignoreCase = true)
+        }
+        if (presetMatch != null) {
+            selectSavedPreset(presetMatch.copy(intensity = targetIntensity))
+            return
+        }
+
+        viewModelScope.launch {
+            val parsedCube = withContext(Dispatchers.IO) {
+                val f = File(cubePath)
+                if (f.isFile) runCatching { FileInputStream(f).use { CubeParser.parse(it) } }.getOrNull() else null
+            } ?: return@launch
+
+            val thumb = withContext(Dispatchers.Default) {
+                BatchLutPreviewer.renderBatch(
+                    sourceRgb = srcRgb,
+                    width = sw,
+                    height = sh,
+                    items = listOf(LutPreviewItem("reedit_lut", parsedCube.data, parsedCube.size))
+                ).firstOrNull()?.let { rgbToBitmap(it.rgb, it.width, it.height) }
+            }
+            val item = FilmstripLutItem(
+                id = "reedit_${System.currentTimeMillis()}",
+                label = label.ifBlank { "LUT" }.take(10),
+                methodKey = ColorTransferMethod.LOOK.key,
+                intensity = targetIntensity,
+                rawLut = parsedCube.data,
+                lutSize = parsedCube.size,
+                previewBitmap = thumb
+            )
+            _uiState.update { state ->
+                val head = state.filmstripItems.firstOrNull()
+                val rest = state.filmstripItems.drop(1)
+                state.copy(
+                    filmstripItems = listOfNotNull(head, item) + rest,
+                    activeLutId = item.id,
+                    activeMethod = ColorTransferMethod.LOOK,
+                    intensity = targetIntensity,
+                    viewportMode = StudioViewportMode.ORIG_SPLIT,
+                    activeTab = StudioLiveTab.SETTINGS,
                     isGradedImageSaved = false,
                     exportedCubePath = null
                 )
@@ -1865,6 +1944,7 @@ class StudioLiveViewModel(
                         if (item.id == activeItem.id) {
                             item.copy(
                                 rawLut = winningLut,
+                                baseRawLut = winningLut,
                                 methodKey = cal.bestMethod.key,
                                 intensity = cal.intensity
                             )
@@ -1885,6 +1965,11 @@ class StudioLiveViewModel(
                     hasFaceDetected = cal.hasFaceDetected,
                     detectedFaceBoxes = faces,
                     filmstripItems = updatedItems,
+                    zoneOverrides = emptyMap(),
+                    zoneWeights = emptyMap(),
+                    selectedZoneWeight = 1.0f,
+                    isZoneMaskVisible = false,
+                    zoneMaskBitmap = null,
                     isGradedImageSaved = false,
                     exportedCubePath = null
                 )
@@ -1899,25 +1984,43 @@ class StudioLiveViewModel(
         val sw = sourceProxyW
         val sh = sourceProxyH
         val activeItem = _uiState.value.activeFilmstripItem
-        val refProxy = activeItem?.referenceProxy ?: activeReferenceProxy
 
-        if (srcRgb == null || refProxy == null || activeItem == null || activeItem.isOriginal) {
-            _uiState.update { it.copy(activeMethod = method) }
+        // Immediate UI selection feedback on tap
+        _uiState.update { it.copy(activeMethod = method) }
+
+        if (srcRgb == null || activeItem == null || activeItem.isOriginal) {
             return
         }
 
-        viewModelScope.launch {
-            val recomputed = withContext(Dispatchers.Default) {
-                computeRawLutForMethod(
-                    srcRgb, sw, sh,
-                    refProxy.pixels, refProxy.width, refProxy.height,
-                    method.key
+        methodSwitchJob?.cancel()
+        methodSwitchJob = viewModelScope.launch {
+            val computedPair = withContext(Dispatchers.Default) {
+                val refProxy = resolveOrSynthesizeReferenceProxy(activeItem, srcRgb, sw, sh)
+                    ?: return@withContext null
+                val recomputed = computeRawLutForMethod(
+                    srcRgb = srcRgb,
+                    sw = sw,
+                    sh = sh,
+                    refRgb = refProxy.pixels,
+                    rw = refProxy.width,
+                    rh = refProxy.height,
+                    methodKey = method.key,
+                    lutSize = activeItem.lutSize
                 )
-            }
+                refProxy to recomputed
+            } ?: return@launch
+
+            val (resolvedRefProxy, recomputed) = computedPair
+            activeReferenceProxy = resolvedRefProxy
             _uiState.update { state ->
                 val updatedItems = state.filmstripItems.map { item ->
                     if (item.id == activeItem.id) {
-                        item.copy(rawLut = recomputed, methodKey = method.key)
+                        item.copy(
+                            rawLut = recomputed,
+                            baseRawLut = recomputed,
+                            methodKey = method.key,
+                            referenceProxy = item.referenceProxy ?: resolvedRefProxy
+                        )
                     } else item
                 }
                 state.copy(
@@ -1927,8 +2030,48 @@ class StudioLiveViewModel(
                     exportedCubePath = null
                 )
             }
-            renderActivePreview()
+            val latestState = _uiState.value
+            if (latestState.zoneOverrides.isNotEmpty() ||
+                latestState.zoneWeights.any { kotlin.math.abs(it.value - 1.0f) > 1e-4f }
+            ) {
+                applyZoneOverridesAndRefresh(latestState.zoneOverrides, latestState.zoneWeights)
+            } else {
+                renderActivePreview()
+            }
         }
+    }
+
+    private suspend fun resolveOrSynthesizeReferenceProxy(
+        activeItem: FilmstripLutItem,
+        srcRgb: ByteArray,
+        sw: Int,
+        sh: Int
+    ): DecodedRgbImage? {
+        activeItem.referenceProxy?.let { return it }
+        activeReferenceProxy?.let { return it }
+        val refPath = activeItem.referenceImagePath
+        if (!refPath.isNullOrBlank() && File(refPath).isFile) {
+            val decoded = runCatching {
+                val bmp = BitmapFactory.decodeFile(refPath) ?: return@runCatching null
+                val (rgb, rw, rh) = bitmapToProxyRgb(bmp, MAX_PROXY_DIM)
+                bmp.recycle()
+                DecodedRgbImage(rgb, rw, rh, false)
+            }.getOrNull()
+            if (decoded != null) return decoded
+        }
+        val baseLut = activeItem.baseRawLut
+        if (baseLut.isNotEmpty() && !activeItem.isOriginal) {
+            val graded = BatchLutPreviewer.renderBatch(
+                sourceRgb = srcRgb,
+                width = sw,
+                height = sh,
+                items = listOf(LutPreviewItem(activeItem.id, baseLut, activeItem.lutSize))
+            ).firstOrNull()
+            if (graded != null) {
+                return DecodedRgbImage(graded.rgb, graded.width, graded.height, false)
+            }
+        }
+        return null
     }
 
     fun setLutSize(lutSize: LutSize) {
@@ -2882,7 +3025,8 @@ class StudioLiveViewModel(
         viewModelScope.launch {
             val start = System.currentTimeMillis()
             val updatedPair = withContext(Dispatchers.Default) {
-                val refProxy = fsChoice?.referenceProxy ?: activeReferenceProxy
+                val refProxy = fsChoice?.let { resolveOrSynthesizeReferenceProxy(it, srcRgb, sw, sh) }
+                    ?: activeReferenceProxy
                 val rawLut = when {
                     refProxy != null -> computeRawLutForMethod(
                         srcRgb, sw, sh,
@@ -3490,7 +3634,7 @@ class StudioLiveViewModel(
         val stateSnapshot = _uiState.value
 
         slotARenderJob?.cancel()
-        val hdKey = buildRenderCacheKey(slotA.id, slotA.methodKey, slotA.lutSize, LodTier.LOD_2_HD, stateSnapshot)
+        val hdKey = buildRenderCacheKey(slotA.id, slotA.methodKey, slotA.lutSize, LodTier.LOD_2_HD, stateSnapshot, includeZones = false)
         renderBitmapCache.getBitmap(hdKey)?.let { cachedSlotA ->
             _uiState.update {
                 it.copy(
@@ -3524,7 +3668,7 @@ class StudioLiveViewModel(
                 if (update.rgb != null) {
                     val bmp = rgbToBitmap(update.rgb, update.width, update.height)
                     if (update.tier != LodTier.LOD_2_HD || update.isFinalHd) {
-                        val tierKey = buildRenderCacheKey(slotA.id, slotA.methodKey, slotA.lutSize, update.tier, stateSnapshot)
+                        val tierKey = buildRenderCacheKey(slotA.id, slotA.methodKey, slotA.lutSize, update.tier, stateSnapshot, includeZones = false)
                         renderBitmapCache.putBitmap(tierKey, bmp)
                     }
                     _uiState.update {
@@ -3597,22 +3741,29 @@ class StudioLiveViewModel(
         preset: ColorimetryPreset
     ): Pair<FloatArray, DecodedRgbImage?> {
         val identity = LutGenerator.generateIdentityGrid(33)
+        val refPath = preset.referenceImagePath
+        val refProxy = if (refPath != null && File(refPath).exists()) {
+            runCatching {
+                val refBmp = BitmapFactory.decodeFile(refPath) ?: return@runCatching null
+                val (refRgb, rw, rh) = bitmapToProxyRgb(refBmp, MAX_PROXY_DIM)
+                refBmp.recycle()
+                DecodedRgbImage(refRgb, rw, rh, false)
+            }.getOrNull()
+        } else null
+
         val cubePath = preset.cubeFilePath
         if (cubePath != null && File(cubePath).isFile) {
             val parsed = runCatching { FileInputStream(cubePath).use { CubeParser.parse(it) } }.getOrNull()
             if (parsed != null && parsed.size == 33) {
-                return parsed.data to null
+                return parsed.data to refProxy
             }
         }
-        val refPath = preset.referenceImagePath
-        val refBmp = if (refPath != null && File(refPath).exists()) {
-            runCatching { BitmapFactory.decodeFile(refPath) }.getOrNull()
-        } else null
-        return if (refBmp != null) {
-            val (refRgb, rw, rh) = bitmapToProxyRgb(refBmp, MAX_PROXY_DIM)
-            refBmp.recycle()
-            val refProxy = DecodedRgbImage(refRgb, rw, rh, false)
-            val lut = computeRawLutForMethod(srcRgb, sw, sh, refRgb, rw, rh, preset.method.key)
+        return if (refProxy != null) {
+            val lut = computeRawLutForMethod(
+                srcRgb, sw, sh,
+                refProxy.pixels, refProxy.width, refProxy.height,
+                preset.method.key
+            )
             lut to refProxy
         } else {
             identity to null

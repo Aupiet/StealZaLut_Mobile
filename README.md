@@ -1,5 +1,6 @@
 # StealZaLUT Mobile
 
+[![Release: v1.0.0-beta.1](https://img.shields.io/badge/Release-v1.0.0--beta.1-F5B301?style=flat)](https://github.com/Aupiet/StealZaLut_Mobile/releases)
 [![Android API 24+](https://img.shields.io/badge/Android-API%2024%2B%20(Nougat%20%E2%86%92%2015)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)

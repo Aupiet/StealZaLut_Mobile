@@ -277,11 +277,17 @@ object AppThemes {
 
     val allThemes: List<ThemeSpec> = listOf(AmberNoir, CyanStudio, OledBlack, Daylight)
 
+    const val THEME_CUSTOM_LUT = "custom_lut"
+
     fun getThemeSpec(
         themeId: String?,
         isSystemDark: Boolean = true,
-        dynamicColorScheme: androidx.compose.material3.ColorScheme? = null
+        dynamicColorScheme: androidx.compose.material3.ColorScheme? = null,
+        customLutTheme: com.stealzalut.mobile.data.model.CustomLutThemeConfig? = null
     ): ThemeSpec {
+        if (themeId == THEME_CUSTOM_LUT && customLutTheme != null) {
+            return LutThemeGenerator.toThemeSpec(customLutTheme)
+        }
         if (themeId == THEME_SYSTEM_DEFAULT) {
             val base = if (isSystemDark) AmberNoir else Daylight
             return base.copy(id = THEME_SYSTEM_DEFAULT, nameRes = R.string.theme_system_default)

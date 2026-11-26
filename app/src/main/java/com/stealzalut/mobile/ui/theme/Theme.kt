@@ -25,6 +25,7 @@ fun StealZaLut_MobileTheme(
     themeId: String? = AppThemes.DEFAULT_THEME_ID,
     iconSetId: String? = "rounded",
     darkTheme: Boolean = isSystemInDarkTheme(),
+    customLutTheme: com.stealzalut.mobile.data.model.CustomLutThemeConfig? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -35,7 +36,8 @@ fun StealZaLut_MobileTheme(
     val themeSpec = AppThemes.getThemeSpec(
         themeId = themeId,
         isSystemDark = darkTheme,
-        dynamicColorScheme = dynamicColorScheme
+        dynamicColorScheme = dynamicColorScheme,
+        customLutTheme = customLutTheme
     )
     val colorScheme = themeSpec.colorScheme
     val szlColors = themeSpec.szlColors

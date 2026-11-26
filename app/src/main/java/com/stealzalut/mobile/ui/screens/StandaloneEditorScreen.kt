@@ -1,7 +1,9 @@
 package com.stealzalut.mobile.ui.screens
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -11,85 +13,105 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.unit.dp
-import androidx.activity.result.PickVisualMediaRequest
-import com.stealzalut.mobile.data.model.CropRegion
-import com.stealzalut.mobile.ui.screens.editor.CropAspectRatio
-import com.stealzalut.mobile.ui.screens.editor.CropPhysics
-import com.stealzalut.mobile.ui.screens.editor.EditorCropOverlay
-import com.stealzalut.mobile.ui.screens.editor.EditorCropPanel
-import com.stealzalut.mobile.ui.screens.editor.EditorExportDialog
-import com.stealzalut.mobile.ui.screens.editor.EditorLensCorrectionsPanel
-import com.stealzalut.mobile.ui.screens.editor.EditorTransformPanel
-import com.stealzalut.mobile.data.model.LensCorrectionsModel
-import com.stealzalut.mobile.data.model.TransformModel
-import com.stealzalut.mobile.ui.theme.icons
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.data.model.BasicAdjustmentsModel
 import com.stealzalut.mobile.data.model.CalibrationModel
 import com.stealzalut.mobile.data.model.ColorGradingModel
 import com.stealzalut.mobile.data.model.ColorMixerModel
+import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.data.model.DetailModel
+import com.stealzalut.mobile.data.model.EditPreset
+import com.stealzalut.mobile.data.model.EditorProject
 import com.stealzalut.mobile.data.model.EffectsModel
+import com.stealzalut.mobile.data.model.LensBlurModel
+import com.stealzalut.mobile.data.model.LensCorrectionsModel
 import com.stealzalut.mobile.data.model.ToneCurveModel
+import com.stealzalut.mobile.data.model.TransformModel
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlSubTabBar
+import com.stealzalut.mobile.ui.components.SzlSubTabItem
+import com.stealzalut.mobile.ui.screens.editor.BasicPanelSection
+import com.stealzalut.mobile.ui.screens.editor.CropAspectRatio
+import com.stealzalut.mobile.ui.screens.editor.CropPhysics
 import com.stealzalut.mobile.ui.screens.editor.EditorBasicPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorCalibrationPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorColorGradingPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorColorMixerPanel
+import com.stealzalut.mobile.ui.screens.editor.EditorCropOverlay
+import com.stealzalut.mobile.ui.screens.editor.EditorCropPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorDetailPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorEffectsPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorEmptyState
+import com.stealzalut.mobile.ui.screens.editor.EditorExportBottomSheet
+import com.stealzalut.mobile.ui.screens.editor.EditorLensBlurPanel
+import com.stealzalut.mobile.ui.screens.editor.EditorLensCorrectionsPanel
+import com.stealzalut.mobile.ui.screens.editor.EditorPhotoPickerBottomSheet
 import com.stealzalut.mobile.ui.screens.editor.EditorPresetsTab
-import com.stealzalut.mobile.ui.screens.editor.EditorSavePresetDialog
+import com.stealzalut.mobile.ui.screens.editor.EditorSavePresetBottomSheet
 import com.stealzalut.mobile.ui.screens.editor.EditorToneCurvePanel
 import com.stealzalut.mobile.ui.screens.editor.EditorToolbar
+import com.stealzalut.mobile.ui.screens.editor.EditorTransformPanel
 import com.stealzalut.mobile.ui.screens.editor.EditorViewport
+import com.stealzalut.mobile.ui.screens.editor.ExportFormat
+import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
+import com.stealzalut.mobile.ui.viewmodel.StealZaLutUiState
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
+import com.stealzalut.mobile.ui.viewmodel.delegate.EditorMuteFilter
+import com.stealzalut.mobile.ui.viewmodel.delegate.EditorToolPole
 
 /**
- * Modern Lightroom-inspired Standalone Photo Editor.
- * Zero dead space: the photo viewport extends edge-to-edge on a neutral darkroom canvas (#0E0E11),
- * leaving maximum visual space for critical color judgment.
- * The ergonomic adjustment drawer and toolbar occupy only the lower thumb zone.
+ * V10 Darkroom Standalone Photo Editor (Figma Screens 27, 28, 29, 30).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StandaloneEditorScreen(
     viewModel: StealZaLutViewModel,
@@ -97,30 +119,10 @@ fun StandaloneEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val delegate = viewModel.lightroomDelegate
-    val lrParams = uiState.editorLightroomParams
+    val context = LocalContext.current
 
-    val activeModifications = remember(lrParams) {
-        buildSet {
-            if (lrParams.basic != BasicAdjustmentsModel()) add(1)
-            if (lrParams.toneCurve != ToneCurveModel()) add(2)
-            if (lrParams.colorMixer != ColorMixerModel()) add(3)
-            if (lrParams.colorGrading != ColorGradingModel()) add(4)
-            if (lrParams.detail != DetailModel()) add(5)
-            if (lrParams.effects != EffectsModel()) add(6)
-            if (lrParams.calibration != CalibrationModel()) add(7)
-            if (lrParams.transform != TransformModel()) add(8)
-            if (lrParams.lensCorrections != LensCorrectionsModel()) add(9)
-        }
-    }
-
-    var isDrawerExpanded by remember { mutableStateOf(true) }
-    var cropAspectRatio by remember { mutableStateOf(CropAspectRatio.ORIGINAL) }
-    var initialCropRegion by remember { mutableStateOf<CropRegion?>(null) }
-
-    LaunchedEffect(uiState.editorActiveTool) {
-        if (uiState.editorActiveTool == 0) {
-            initialCropRegion = uiState.editorCropRegion
-        }
+    val recentPhotos = remember(uiState.editorSourceBitmap, uiState.currentDestination, uiState.editorProjects) {
+        viewModel.listRecentSourcePhotos()
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -155,58 +157,169 @@ fun StandaloneEditorScreen(
 
     if (uiState.isExportDialogOpen) {
         val srcBmp = uiState.editorSourceBitmap
-        EditorExportDialog(
+        EditorExportBottomSheet(
             isExporting = uiState.isEditorExportingImage,
+            isExportingCube = uiState.isEditorExportingCube,
             exportProgress = uiState.exportProgress,
             imageWidth = srcBmp?.width ?: 3840,
             imageHeight = srcBmp?.height ?: 2160,
             defaultMaxDim = uiState.settings.maxExportDim,
-            defaultFormat = if (uiState.settings.exportFormat.equals("PNG", true)) com.stealzalut.mobile.ui.screens.editor.ExportFormat.PNG else com.stealzalut.mobile.ui.screens.editor.ExportFormat.JPEG,
+            defaultFormat = if (uiState.settings.exportFormat.equals("PNG", true)) ExportFormat.PNG else ExportFormat.JPEG,
             defaultQuality = uiState.settings.exportQuality,
             onDismiss = { viewModel.dismissExportDialog() },
             onConfirmExport = { format, quality, maxDim ->
                 viewModel.exportEditorImage(format = format.name, quality = quality, maxDim = maxDim)
                 viewModel.dismissExportDialog()
-            }
+            },
+            onExportCube = { viewModel.exportAndShareEditorCube(context) }
         )
     }
 
     if (uiState.isSaveEditingPresetDialogVisible) {
-        EditorSavePresetDialog(
+        EditorSavePresetBottomSheet(
             onDismiss = { viewModel.dismissSaveEditingPresetDialog() },
             onConfirm = { name -> viewModel.saveCurrentEditingPreset(name) }
         )
     }
 
-    if (uiState.isEditorPresetsSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = { viewModel.dismissEditorPresetsSheet() }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingSmall)
-            ) {
-                EditorPresetsTab(
-                    savedPresets = uiState.savedEditingPresets,
-                    activeLutName = uiState.editorCustomLutName,
-                    onImportLut = { lutPickerLauncher.launch("*/*") }, // GUARD_ALLOW
-                    onClearLut = { viewModel.clearEditorCustomLut() },
-                    onApplyPreset = {
-                        viewModel.applyEditingPreset(it)
-                        viewModel.dismissEditorPresetsSheet()
-                    },
-                    onDeletePreset = { viewModel.deleteEditingPreset(it) },
-                    onDuplicatePreset = { viewModel.duplicateEditingPreset(it) },
-                    onImportPreset = { presetImportLauncher.launch("*/*") }, // GUARD_ALLOW
-                    onExportPreset = { preset ->
-                        viewModel.exportEditingPreset(preset) { suggestedName ->
-                            presetExportLauncher.launch(suggestedName)
-                        }
-                    }
-                )
+    StandaloneEditorContent(
+        uiState = uiState,
+        recentPhotos = recentPhotos,
+        onSelectImage = { imagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, // GUARD_ALLOW
+        onSelectRawDng = { rawPickerLauncher.launch("*/*") }, // GUARD_ALLOW
+        onOpenRecentPhoto = { viewModel.openRecentPhotoInEditor(it) },
+        onOpenProject = { viewModel.openProject(it) },
+        onRenameProject = { id, newName -> viewModel.renameProject(id, newName) },
+        onDuplicateProject = { viewModel.duplicateProject(it) },
+        onDeleteProject = { viewModel.deleteProject(it) },
+        onUndo = { viewModel.undoEditor() },
+        onRedo = { viewModel.redoEditor() },
+        onAutoEdit = { viewModel.applyEditorAutoEdit() },
+        onOpenExport = { viewModel.openExportDialog() },
+        onReEditLutInStudio = { viewModel.reEditActiveLutInStudio() },
+        onToggleHistogram = { delegate.toggleHistogramExpanded() },
+        onCopySettings = { viewModel.copyEditorSettings() },
+        onPasteSettings = { viewModel.pasteEditorSettings() },
+        onSelectTool = { delegate.setEditorActiveTool(it) },
+        onSelectCropSubTab = { delegate.setCropSubTab(it) },
+        onToggleToolMuted = { delegate.toggleToolMuted(it) },
+        onResetPole = { delegate.resetPole(it) },
+        onUpdateCropRegion = { viewModel.updateCropRegion(it) },
+        onCropFinished = { viewModel.onCropFinished() },
+        onUpdateBasic = { delegate.updateBasic(it) },
+        onUpdateToneCurve = { delegate.updateToneCurve(it) },
+        onUpdateColorMixer = { delegate.updateColorMixer(it) },
+        onUpdateColorGrading = { delegate.updateColorGrading(it) },
+        onUpdateDetail = { delegate.updateDetail(it) },
+        onUpdateLensBlur = { delegate.updateLensBlur(it) },
+        onUpdateEffects = { delegate.updateEffects(it) },
+        onUpdateCalibration = { delegate.updateCalibration(it) },
+        onUpdateTransform = { delegate.updateTransform(it) },
+        onUpdateLensCorrections = { delegate.updateLensCorrections(it) },
+        onImportLut = { lutPickerLauncher.launch("*/*") }, // GUARD_ALLOW
+        onClearLut = { viewModel.clearEditorCustomLut() },
+        onApplyPreset = { viewModel.applyEditingPreset(it) },
+        onDeletePreset = { viewModel.deleteEditingPreset(it) },
+        onDuplicatePreset = { viewModel.duplicateEditingPreset(it) },
+        onImportPreset = { presetImportLauncher.launch("*/*") }, // GUARD_ALLOW
+        onExportPreset = { preset ->
+            viewModel.exportEditingPreset(preset) { suggestedName ->
+                presetExportLauncher.launch(suggestedName)
             }
+        },
+        onOpenSavePreset = { viewModel.openSaveEditingPresetDialog() },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun StandaloneEditorContent(
+    uiState: StealZaLutUiState,
+    recentPhotos: List<RecentSourcePhoto>,
+    onSelectImage: () -> Unit,
+    onSelectRawDng: () -> Unit,
+    onOpenRecentPhoto: (RecentSourcePhoto) -> Unit,
+    onOpenProject: (EditorProject) -> Unit,
+    onRenameProject: (String, String) -> Unit,
+    onDuplicateProject: (String) -> Unit,
+    onDeleteProject: (String) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onAutoEdit: () -> Unit,
+    onOpenExport: () -> Unit,
+    onReEditLutInStudio: () -> Unit,
+    onToggleHistogram: () -> Unit,
+    onCopySettings: () -> Unit,
+    onPasteSettings: () -> Unit,
+    onSelectTool: (Int) -> Unit,
+    onSelectCropSubTab: (Int) -> Unit,
+    onToggleToolMuted: (Int) -> Unit,
+    onResetPole: (Int) -> Unit,
+    onUpdateCropRegion: (CropRegion) -> Unit,
+    onCropFinished: () -> Unit,
+    onUpdateBasic: ((BasicAdjustmentsModel) -> BasicAdjustmentsModel) -> Unit,
+    onUpdateToneCurve: ((ToneCurveModel) -> ToneCurveModel) -> Unit,
+    onUpdateColorMixer: ((ColorMixerModel) -> ColorMixerModel) -> Unit,
+    onUpdateColorGrading: ((ColorGradingModel) -> ColorGradingModel) -> Unit,
+    onUpdateDetail: ((DetailModel) -> DetailModel) -> Unit,
+    onUpdateLensBlur: ((LensBlurModel) -> LensBlurModel) -> Unit,
+    onUpdateEffects: ((EffectsModel) -> EffectsModel) -> Unit,
+    onUpdateCalibration: ((CalibrationModel) -> CalibrationModel) -> Unit,
+    onUpdateTransform: ((TransformModel) -> TransformModel) -> Unit,
+    onUpdateLensCorrections: ((LensCorrectionsModel) -> LensCorrectionsModel) -> Unit,
+    onImportLut: () -> Unit,
+    onClearLut: () -> Unit,
+    onApplyPreset: (EditPreset) -> Unit,
+    onDeletePreset: (String) -> Unit,
+    onDuplicatePreset: ((String) -> Unit)? = null,
+    onImportPreset: (() -> Unit)? = null,
+    onExportPreset: ((EditPreset) -> Unit)? = null,
+    onOpenSavePreset: (() -> Unit)? = null,
+    previewRecentBitmaps: Map<String, Bitmap> = emptyMap(),
+    previewProjectBitmaps: Map<String, Bitmap> = emptyMap(),
+    initialDrawerExpanded: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val lrParams = uiState.editorLightroomParams
+    val activeModifications = remember(lrParams, uiState.editorCropRegion, uiState.editorCustomLutPath, uiState.selectedEditingPreset) {
+        EditorMuteFilter.computeModifiedPoles(
+            lr = lrParams,
+            crop = uiState.editorCropRegion,
+            customLutPath = uiState.editorCustomLutPath,
+            selectedPreset = uiState.selectedEditingPreset
+        )
+    }
+
+    var isDrawerExpanded by remember { mutableStateOf(initialDrawerExpanded) }
+    var isPhotoSheetVisible by remember { mutableStateOf(false) }
+    var cropAspectRatio by remember { mutableStateOf(CropAspectRatio.ORIGINAL) }
+    var initialCropRegion by remember { mutableStateOf<CropRegion?>(null) }
+    val subTabByPole = remember { mutableStateMapOf<Int, Int>() }
+
+    val activeTool = uiState.editorActiveTool.coerceIn(EditorToolPole.LIGHT, EditorToolPole.PRESETS)
+    val activeSubTab = if (activeTool == EditorToolPole.CROP) {
+        uiState.editorCropSubTab
+    } else {
+        subTabByPole[activeTool] ?: 0
+    }
+    val isCropOverlayVisible = activeTool == EditorToolPole.CROP && activeSubTab == 0
+
+    LaunchedEffect(isCropOverlayVisible) {
+        if (isCropOverlayVisible) {
+            initialCropRegion = uiState.editorCropRegion
         }
+    }
+
+    if (isPhotoSheetVisible) {
+        EditorPhotoPickerBottomSheet(
+            recentPhotos = recentPhotos,
+            currentSourcePath = uiState.editorSourcePath,
+            onSelectRecentPhoto = onOpenRecentPhoto,
+            onPickGallery = onSelectImage,
+            onPickRawDng = onSelectRawDng,
+            onDismiss = { isPhotoSheetVisible = false },
+            previewRecentBitmaps = previewRecentBitmaps
+        )
     }
 
     Box(
@@ -220,22 +333,22 @@ fun StandaloneEditorScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else {
                 EditorEmptyState(
-                    onSelectImage = { imagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, // GUARD_ALLOW
-                    onSelectRawDng = { rawPickerLauncher.launch("*/*") }, // GUARD_ALLOW
+                    onSelectImage = onSelectImage,
+                    onSelectRawDng = onSelectRawDng,
+                    recentPhotos = recentPhotos,
+                    onOpenRecentPhoto = onOpenRecentPhoto,
                     projects = uiState.editorProjects,
-                    onOpenProject = { viewModel.openProject(it) },
-                    onRenameProject = { id, newName -> viewModel.renameProject(id, newName) },
-                    onDuplicateProject = { viewModel.duplicateProject(it) },
-                    onDeleteProject = { viewModel.deleteProject(it) },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(AppDimens.SpacingSpacious)
+                    onOpenProject = onOpenProject,
+                    onRenameProject = onRenameProject,
+                    onDuplicateProject = onDuplicateProject,
+                    onDeleteProject = onDeleteProject,
+                    previewRecentBitmaps = previewRecentBitmaps,
+                    previewProjectBitmaps = previewProjectBitmaps,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         } else {
@@ -243,7 +356,32 @@ fun StandaloneEditorScreen(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // --- 1. Edge-to-Edge Maximized Photo Viewport (Zero Dead Space) ---
+                // --- 1. V10 Darkroom Top Bar (Normal or Crop Cancel / Recadrer / Valider) ---
+                EditorDarkroomTopBar(
+                    isCropMode = isCropOverlayVisible,
+                    sourceBitmap = uiState.editorSourceBitmap,
+                    canUndo = uiState.canUndo,
+                    canRedo = uiState.canRedo,
+                    isComputingAuto = uiState.isComputingEdit,
+                    isAutoActive = uiState.isAutoEditActive,
+                    onPhotoClick = { isPhotoSheetVisible = true },
+                    onUndo = onUndo,
+                    onRedo = onRedo,
+                    onAutoEdit = onAutoEdit,
+                    onExport = onOpenExport,
+                    onCancelCrop = {
+                        initialCropRegion?.let { onUpdateCropRegion(it) }
+                        initialCropRegion = null
+                        onSelectTool(EditorToolPole.LIGHT)
+                    },
+                    onApplyCrop = {
+                        initialCropRegion = null
+                        onCropFinished()
+                        onSelectTool(EditorToolPole.LIGHT)
+                    }
+                )
+
+                // --- 2. Edge-to-Edge Maximized Photo Viewport ---
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -253,61 +391,39 @@ fun StandaloneEditorScreen(
                         sourceBitmap = uiState.editorSourceBitmap,
                         previewBitmap = uiState.editorPreviewBitmap,
                         isProcessing = uiState.isEditorProcessing,
-                        executionTimeMs = if (uiState.settings.developerMode) uiState.editorExecutionTimeMs else null,
                         lutName = uiState.editorCustomLutName,
-                        onChangePhoto = { imagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, // GUARD_ALLOW
+                        lutIntensity = uiState.step2Intensity,
+                        isLutMuted = EditorToolPole.PRESETS in uiState.mutedToolIds,
+                        onReEditLutInStudio = onReEditLutInStudio,
                         isHistogramExpanded = uiState.isHistogramExpanded,
-                        onToggleHistogram = { delegate.toggleHistogramExpanded() },
+                        onToggleHistogram = onToggleHistogram,
                         isComputingAutoEdit = uiState.isComputingEdit,
-                        onApplyAutoEdit = { viewModel.applyEditorAutoEdit() },
                         hasCopiedSettings = uiState.hasCopiedSettings,
-                        onCopySettings = { viewModel.copyEditorSettings() },
-                        onPasteSettings = { viewModel.pasteEditorSettings() },
+                        onCopySettings = onCopySettings,
+                        onPasteSettings = onPasteSettings,
                         gpuDeltas = uiState.editorGpuDeltas,
-                        cropAngle = if (uiState.editorActiveTool == 0) uiState.editorCropRegion.angle else 0f,
-                        isGesturesEnabled = uiState.editorActiveTool != 0,
+                        cropAngle = if (isCropOverlayVisible) uiState.editorCropRegion.angle else 0f,
+                        isGesturesEnabled = !isCropOverlayVisible,
+                        showLutPill = !isCropOverlayVisible,
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Superimpose interactive Crop & Straighten overlay directly over photo
-                    if (uiState.editorActiveTool == 0) {
+                    if (isCropOverlayVisible) {
                         EditorCropOverlay(
                             cropRegion = uiState.editorCropRegion,
-                            onCropRegionChange = { viewModel.updateCropRegion(it) },
-                            imageWidth = uiState.editorSourceBitmap?.width ?: 0,
-                            imageHeight = uiState.editorSourceBitmap?.height ?: 0,
+                            onCropRegionChange = onUpdateCropRegion,
+                            imageWidth = uiState.editorSourceBitmap.width,
+                            imageHeight = uiState.editorSourceBitmap.height,
                             selectedRatio = cropAspectRatio,
-                            onCropFinished = { viewModel.onCropFinished() },
-                            onCancelCrop = {
-                                initialCropRegion?.let { viewModel.updateCropRegion(it) }
-                                initialCropRegion = null
-                                delegate.setEditorActiveTool(1)
-                            },
-                            onApplyCrop = {
-                                initialCropRegion = null
-                                viewModel.onCropFinished()
-                                delegate.setEditorActiveTool(1)
-                            },
-                            onRotate90 = {
-                                val rotated = CropPhysics.rotate90(uiState.editorCropRegion)
-                                viewModel.updateCropRegion(rotated)
-                                viewModel.onCropFinished()
-                            },
-                            onResetCrop = {
-                                cropAspectRatio = CropAspectRatio.ORIGINAL
-                                viewModel.updateCropRegion(CropRegion())
-                                viewModel.onCropFinished()
-                            },
+                            onCropFinished = onCropFinished,
+                            showFloatingActionBar = false,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
 
-                // --- 2. Compact Bottom Thumb-Zone: Drawer & Toolbar ---
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Unified Active Tool Panel Card with Rounded Top Corners (24dp)
+                // --- 3. Bottom Thumb-Zone: Drawer with SzlSubTabBar + 6-Pole Rail ---
+                Column(modifier = Modifier.fillMaxWidth()) {
                     AnimatedVisibility(
                         visible = isDrawerExpanded,
                         enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it },
@@ -321,8 +437,8 @@ fun StandaloneEditorScreen(
                                 topStart = AppDimens.CornerRadiusEditorSheet,
                                 topEnd = AppDimens.CornerRadiusEditorSheet
                             ),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
-                            border = androidx.compose.foundation.BorderStroke(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
+                            border = BorderStroke(
                                 AppDimens.BorderThin,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                             )
@@ -330,15 +446,17 @@ fun StandaloneEditorScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingSmall)
+                                    .padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)
                             ) {
-                                // Tactile Drag / Collapse Pill Handle
+                                // Collapse Pill Handle (>= 48dp accessible hit height via padding/target)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
-                                        .clickable { isDrawerExpanded = false }
-                                        .padding(vertical = AppDimens.SpacingMicro),
+                                        .clickable(
+                                            onClickLabel = stringResource(R.string.editor_collapse_handle_desc)
+                                        ) { isDrawerExpanded = false }
+                                        .padding(vertical = AppDimens.SpacingSmall),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -349,162 +467,178 @@ fun StandaloneEditorScreen(
                                     )
                                 }
 
-                                // Section Header with Bypass, Single Reset & Collapse for develop panels (tools 0..6)
-                                if (uiState.editorActiveTool in 1..9) {
-                                    val (titleRes, isEnabled, onToggleBypass, onReset) = when (uiState.editorActiveTool) {
-                                        1 -> Quad(R.string.section_basic, lrParams.isBasicEnabled, { delegate.toggleBasicEnabled() }, { delegate.resetBasic() })
-                                        2 -> Quad(R.string.section_tone_curve, lrParams.isToneCurveEnabled, { delegate.toggleToneCurveEnabled() }, { delegate.resetToneCurve() })
-                                        3 -> Quad(R.string.section_color_mixer, lrParams.isColorMixerEnabled, { delegate.toggleColorMixerEnabled() }, { delegate.resetColorMixer() })
-                                        4 -> Quad(R.string.section_color_grading, lrParams.isColorGradingEnabled, { delegate.toggleColorGradingEnabled() }, { delegate.resetColorGrading() })
-                                        5 -> Quad(R.string.section_detail, lrParams.isDetailEnabled, { delegate.toggleDetailEnabled() }, { delegate.resetDetail() })
-                                        6 -> Quad(R.string.section_effects, lrParams.isEffectsEnabled, { delegate.toggleEffectsEnabled() }, { delegate.resetEffects() })
-                                        7 -> Quad(R.string.section_calibration, lrParams.isCalibrationEnabled, { delegate.toggleCalibrationEnabled() }, { delegate.resetCalibration() })
-                                        8 -> Quad(R.string.section_transform, lrParams.isTransformEnabled, { delegate.toggleTransformEnabled() }, { delegate.resetTransform() })
-                                        else -> Quad(R.string.section_lens_corrections, lrParams.isLensCorrectionsEnabled, { delegate.toggleLensCorrectionsEnabled() }, { delegate.resetLensCorrections() })
-                                    }
+                                // Unified Sub-Tab Bar + Bypass Toggle + Reset
+                                val subTabs = rememberSubTabsForPole(
+                                    poleId = activeTool,
+                                    lrParams = lrParams,
+                                    cropRegion = uiState.editorCropRegion
+                                )
+                                val isMuted = activeTool in uiState.mutedToolIds
+                                val canReset = activeTool in activeModifications || isMuted
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = AppDimens.SpacingExtraSmall),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(titleRes),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(
-                                                onClick = onToggleBypass,
-                                                modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (isEnabled) MaterialTheme.icons.actionVisibilityOn else MaterialTheme.icons.actionVisibilityOff,
-                                                    contentDescription = stringResource(R.string.desc_toggle_section),
-                                                    tint = if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                                    modifier = Modifier.size(AppDimens.IconSmall)
-                                                )
+                                SzlSubTabBar(
+                                    tabs = subTabs,
+                                    selectedTabId = activeSubTab,
+                                    onSelectTab = { newSubTab ->
+                                        if (activeTool == EditorToolPole.CROP) {
+                                            onSelectCropSubTab(newSubTab)
+                                        } else {
+                                            subTabByPole[activeTool] = newSubTab
+                                        }
+                                    },
+                                    titleWhenSingleTab = if (subTabs.isEmpty()) stringResource(R.string.editor_presets_section_title) else null,
+                                    isMuted = isMuted,
+                                    onToggleMuted = { onToggleToolMuted(activeTool) },
+                                    onReset = {
+                                        if (activeTool == EditorToolPole.CROP) {
+                                            cropAspectRatio = CropAspectRatio.ORIGINAL
+                                        }
+                                        onResetPole(activeTool)
+                                    },
+                                    canReset = canReset
+                                )
+
+                                Spacer(modifier = Modifier.height(AppDimens.SpacingExtraSmall))
+
+                                val panelScrollState = rememberScrollState()
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f, fill = false)
+                                        .verticalScroll(panelScrollState)
+                                        .padding(bottom = AppDimens.SpacingSmall)
+                                ) {
+                                    AnimatedContent(
+                                        targetState = activeTool to activeSubTab,
+                                        transitionSpec = {
+                                            (fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 8 })
+                                                .togetherWith(fadeOut(tween(120)))
+                                        },
+                                        label = "editorPoleTransition" // GUARD_ALLOW
+                                    ) { (pole, subTab) ->
+                                        when (pole) {
+                                            EditorToolPole.LIGHT -> {
+                                                if (subTab == 0) {
+                                                    EditorBasicPanel(
+                                                        basic = lrParams.basic,
+                                                        onUpdateBasic = onUpdateBasic,
+                                                        section = BasicPanelSection.LIGHT
+                                                    )
+                                                } else {
+                                                    EditorToneCurvePanel(
+                                                        toneCurve = lrParams.toneCurve,
+                                                        onUpdateToneCurve = onUpdateToneCurve
+                                                    )
+                                                }
                                             }
-                                            IconButton(
-                                                onClick = onReset,
-                                                modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                                            ) {
-                                                Icon(
-                                                    imageVector = MaterialTheme.icons.actionReset,
-                                                    contentDescription = stringResource(R.string.btn_reset_section),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(AppDimens.IconSmall)
-                                                )
+                                            EditorToolPole.COLOR -> {
+                                                when (subTab) {
+                                                    0 -> EditorBasicPanel(
+                                                        basic = lrParams.basic,
+                                                        onUpdateBasic = onUpdateBasic,
+                                                        section = BasicPanelSection.COLOR
+                                                    )
+                                                    1 -> EditorColorMixerPanel(
+                                                        colorMixer = lrParams.colorMixer,
+                                                        onUpdateColorMixer = onUpdateColorMixer
+                                                    )
+                                                    2 -> EditorColorGradingPanel(
+                                                        colorGrading = lrParams.colorGrading,
+                                                        onUpdateColorGrading = onUpdateColorGrading
+                                                    )
+                                                    else -> EditorCalibrationPanel(
+                                                        calibration = lrParams.calibration,
+                                                        onUpdateCalibration = onUpdateCalibration
+                                                    )
+                                                }
                                             }
-                                            IconButton(
-                                                onClick = { isDrawerExpanded = false },
-                                                modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                                            ) {
-                                                Icon(
-                                                    imageVector = MaterialTheme.icons.statusChevronDown,
-                                                    contentDescription = stringResource(R.string.editor_collapse_panel),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(AppDimens.IconMedium)
+                                            EditorToolPole.EFFECTS -> {
+                                                if (subTab == 0) {
+                                                    EditorEffectsPanel(
+                                                        effects = lrParams.effects,
+                                                        onUpdateEffects = onUpdateEffects
+                                                    )
+                                                } else {
+                                                    EditorBasicPanel(
+                                                        basic = lrParams.basic,
+                                                        onUpdateBasic = onUpdateBasic,
+                                                        section = BasicPanelSection.PRESENCE
+                                                    )
+                                                }
+                                            }
+                                            EditorToolPole.DETAIL -> {
+                                                if (subTab == 0) {
+                                                    EditorDetailPanel(
+                                                        detail = lrParams.detail,
+                                                        onUpdateDetail = onUpdateDetail
+                                                    )
+                                                } else {
+                                                    EditorLensBlurPanel(
+                                                        lensBlur = lrParams.lensBlur,
+                                                        onUpdateLensBlur = onUpdateLensBlur
+                                                    )
+                                                }
+                                            }
+                                            EditorToolPole.CROP -> {
+                                                when (subTab) {
+                                                    0 -> EditorCropPanel(
+                                                        cropRegion = uiState.editorCropRegion,
+                                                        onCropRegionChange = onUpdateCropRegion,
+                                                        imageWidth = uiState.editorSourceBitmap.width,
+                                                        imageHeight = uiState.editorSourceBitmap.height,
+                                                        selectedRatio = cropAspectRatio,
+                                                        onRatioChange = { cropAspectRatio = it },
+                                                        onCropFinished = onCropFinished,
+                                                        onRotate90 = {
+                                                            val rotated = CropPhysics.rotate90(uiState.editorCropRegion)
+                                                            onUpdateCropRegion(rotated)
+                                                            onCropFinished()
+                                                        }
+                                                    )
+                                                    1 -> EditorTransformPanel(
+                                                        transform = lrParams.transform,
+                                                        onUpdateTransform = onUpdateTransform
+                                                    )
+                                                    else -> EditorLensCorrectionsPanel(
+                                                        lensCorrections = lrParams.lensCorrections,
+                                                        onUpdateLensCorrections = onUpdateLensCorrections
+                                                    )
+                                                }
+                                            }
+                                            else -> {
+                                                EditorPresetsTab(
+                                                    savedPresets = uiState.savedEditingPresets,
+                                                    activeLutName = uiState.editorCustomLutName,
+                                                    onImportLut = onImportLut,
+                                                    onClearLut = onClearLut,
+                                                    onApplyPreset = onApplyPreset,
+                                                    onDeletePreset = onDeletePreset,
+                                                    onReEditLutInStudio = onReEditLutInStudio,
+                                                    onSavePreset = onOpenSavePreset,
+                                                    onDuplicatePreset = onDuplicatePreset,
+                                                    onImportPreset = onImportPreset,
+                                                    onExportPreset = onExportPreset
                                                 )
                                             }
                                         }
                                     }
                                 }
-
-                            // Fluid Animated Content Transition between develop tools
-                            val panelScrollState = rememberScrollState()
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f, fill = false)
-                                    .verticalScroll(panelScrollState)
-                                    .padding(bottom = AppDimens.SpacingMedium)
-                            ) {
-                                AnimatedContent(
-                                    targetState = uiState.editorActiveTool,
-                                    transitionSpec = {
-                                        (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 6 })
-                                            .togetherWith(fadeOut(tween(140)))
-                                    },
-                                    label = "editorPanelTransition" // GUARD_ALLOW
-                                ) { activeTool ->
-                                    when (activeTool) {
-                                        0 -> EditorCropPanel(
-                                            cropRegion = uiState.editorCropRegion,
-                                            onCropRegionChange = { viewModel.updateCropRegion(it) },
-                                            imageWidth = uiState.editorSourceBitmap?.width ?: 0,
-                                            imageHeight = uiState.editorSourceBitmap?.height ?: 0,
-                                            selectedRatio = cropAspectRatio,
-                                            onRatioChange = { cropAspectRatio = it },
-                                            onCropFinished = { viewModel.onCropFinished() },
-                                            onRotate90 = {
-                                                val rotated = CropPhysics.rotate90(uiState.editorCropRegion)
-                                                viewModel.updateCropRegion(rotated)
-                                                viewModel.onCropFinished()
-                                            }
-                                        )
-                                        1 -> EditorBasicPanel(
-                                            basic = lrParams.basic,
-                                            onUpdateBasic = { delegate.updateBasic(it) }
-                                        )
-                                        2 -> EditorToneCurvePanel(
-                                            toneCurve = lrParams.toneCurve,
-                                            onUpdateToneCurve = { delegate.updateToneCurve(it) }
-                                        )
-                                        3 -> EditorColorMixerPanel(
-                                            colorMixer = lrParams.colorMixer,
-                                            onUpdateColorMixer = { delegate.updateColorMixer(it) }
-                                        )
-                                        4 -> EditorColorGradingPanel(
-                                            colorGrading = lrParams.colorGrading,
-                                            onUpdateColorGrading = { delegate.updateColorGrading(it) }
-                                        )
-                                        5 -> EditorDetailPanel(
-                                            detail = lrParams.detail,
-                                            onUpdateDetail = { delegate.updateDetail(it) }
-                                        )
-                                        6 -> EditorEffectsPanel(
-                                            effects = lrParams.effects,
-                                            onUpdateEffects = { delegate.updateEffects(it) }
-                                        )
-                                        7 -> EditorCalibrationPanel(
-                                            calibration = lrParams.calibration,
-                                            onUpdateCalibration = { delegate.updateCalibration(it) }
-                                        )
-                                        8 -> EditorTransformPanel(
-                                            transform = lrParams.transform,
-                                            onUpdateTransform = { delegate.updateTransform(it) }
-                                        )
-                                        9 -> EditorLensCorrectionsPanel(
-                                            lensCorrections = lrParams.lensCorrections,
-                                            onUpdateLensCorrections = { delegate.updateLensCorrections(it) }
-                                        )
-                                        else -> EditorBasicPanel(
-                                            basic = lrParams.basic,
-                                            onUpdateBasic = { delegate.updateBasic(it) }
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
-                }
 
-                    // Horizontal Scrollable Lightroom-style Toolbar with Active Indicator Dots
                     EditorToolbar(
-                        activeTool = uiState.editorActiveTool,
+                        activeTool = activeTool,
                         onSelectTool = { toolId ->
-                            if (uiState.editorActiveTool == toolId && isDrawerExpanded) {
+                            if (activeTool == toolId && isDrawerExpanded) {
                                 isDrawerExpanded = false
                             } else {
                                 isDrawerExpanded = true
-                                delegate.setEditorActiveTool(toolId)
+                                onSelectTool(toolId)
                             }
                         },
                         activeModifications = activeModifications,
+                        mutedToolIds = uiState.mutedToolIds,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
@@ -515,9 +649,241 @@ fun StandaloneEditorScreen(
     }
 }
 
-private data class Quad<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)
+@Composable
+private fun EditorDarkroomTopBar(
+    isCropMode: Boolean,
+    sourceBitmap: Bitmap?,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    isComputingAuto: Boolean,
+    isAutoActive: Boolean,
+    onPhotoClick: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onAutoEdit: () -> Unit,
+    onExport: () -> Unit,
+    onCancelCrop: () -> Unit,
+    onApplyCrop: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.szlColors.photoDarkroom)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppDimens.TopAppBarHeight)
+                .padding(horizontal = AppDimens.SpacingMedium),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isCropMode) {
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.crop_cancel),
+                    onClick = onCancelCrop
+                )
+                Text(
+                    text = stringResource(R.string.editor_crop_header_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.editor_crop_validate),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    borderColor = null,
+                    onClick = onApplyCrop
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
+                ) {
+                    // Photo Switcher Pill (thumbnail + label)
+                    Surface(
+                        onClick = onPhotoClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
+                            modifier = Modifier.padding(
+                                start = AppDimens.SpacingExtraSmall,
+                                end = AppDimens.SpacingNormal,
+                                top = AppDimens.SpacingExtraSmall,
+                                bottom = AppDimens.SpacingExtraSmall
+                            )
+                        ) {
+                            if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+                                Image(
+                                    bitmap = sourceBitmap.asImageBitmap(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(AppDimens.TopBarPhotoThumbSize)
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = MaterialTheme.icons.actionAddPhoto,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(AppDimens.IconMicro)
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.editor_top_photo),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onUndo,
+                        enabled = canUndo,
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                    ) {
+                        Icon(
+                            imageVector = MaterialTheme.icons.actionUndo,
+                            contentDescription = stringResource(R.string.common_undo),
+                            tint = if (canUndo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            modifier = Modifier.size(AppDimens.IconNormal)
+                        )
+                    }
+                    IconButton(
+                        onClick = onRedo,
+                        enabled = canRedo,
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                    ) {
+                        Icon(
+                            imageVector = MaterialTheme.icons.actionRedo,
+                            contentDescription = stringResource(R.string.common_redo),
+                            tint = if (canRedo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            modifier = Modifier.size(AppDimens.IconNormal)
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+                ) {
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.editor_top_auto),
+                        leadingIcon = if (isComputingAuto) null else MaterialTheme.icons.actionAutoEdit,
+                        containerColor = if (isAutoActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (isAutoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        borderColor = if (isAutoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        onClick = { if (!isComputingAuto) onAutoEdit() }
+                    )
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.editor_top_export),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        borderColor = null,
+                        onClick = onExport
+                    )
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = AppDimens.DividerThickness,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+        )
+    }
+}
+
+@Composable
+private fun rememberSubTabsForPole(
+    poleId: Int,
+    lrParams: com.stealzalut.mobile.data.model.LightroomDevelopModel,
+    cropRegion: CropRegion
+): List<SzlSubTabItem> = when (poleId) {
+    EditorToolPole.LIGHT -> listOf(
+        SzlSubTabItem(
+            id = 0,
+            label = stringResource(R.string.editor_subtab_base),
+            hasModifications = EditorMuteFilter.hasLightModifications(lrParams.copy(toneCurve = ToneCurveModel()))
+        ),
+        SzlSubTabItem(
+            id = 1,
+            label = stringResource(R.string.editor_subtab_curve),
+            hasModifications = lrParams.toneCurve != ToneCurveModel()
+        )
+    )
+    EditorToolPole.COLOR -> listOf(
+        SzlSubTabItem(
+            id = 0,
+            label = stringResource(R.string.editor_subtab_base),
+            hasModifications = lrParams.basic.temp != 0f || lrParams.basic.tint != 0f ||
+                lrParams.basic.vibrance != 0f || lrParams.basic.saturation != 0f
+        ),
+        SzlSubTabItem(
+            id = 1,
+            label = stringResource(R.string.editor_subtab_hsl),
+            hasModifications = lrParams.colorMixer != ColorMixerModel()
+        ),
+        SzlSubTabItem(
+            id = 2,
+            label = stringResource(R.string.editor_subtab_3way),
+            hasModifications = lrParams.colorGrading != ColorGradingModel()
+        ),
+        SzlSubTabItem(
+            id = 3,
+            label = stringResource(R.string.editor_subtab_calib),
+            hasModifications = lrParams.calibration != CalibrationModel()
+        )
+    )
+    EditorToolPole.EFFECTS -> listOf(
+        SzlSubTabItem(
+            id = 0,
+            label = stringResource(R.string.editor_effects_subtab_vignette_grain),
+            hasModifications = lrParams.effects != EffectsModel()
+        ),
+        SzlSubTabItem(
+            id = 1,
+            label = stringResource(R.string.editor_subtab_presence),
+            hasModifications = lrParams.basic.texture != 0f || lrParams.basic.clarity != 0f || lrParams.basic.dehaze != 0f
+        )
+    )
+    EditorToolPole.DETAIL -> listOf(
+        SzlSubTabItem(
+            id = 0,
+            label = stringResource(R.string.editor_subtab_sharpness),
+            hasModifications = lrParams.detail != DetailModel()
+        ),
+        SzlSubTabItem(
+            id = 1,
+            label = stringResource(R.string.editor_subtab_blur),
+            hasModifications = lrParams.lensBlur != LensBlurModel()
+        )
+    )
+    EditorToolPole.CROP -> listOf(
+        SzlSubTabItem(
+            id = 0,
+            label = stringResource(R.string.editor_subtab_crop),
+            hasModifications = cropRegion.hasCrop
+        ),
+        SzlSubTabItem(
+            id = 1,
+            label = stringResource(R.string.editor_subtab_geometry),
+            hasModifications = lrParams.transform != TransformModel()
+        ),
+        SzlSubTabItem(
+            id = 2,
+            label = stringResource(R.string.editor_subtab_optics),
+            hasModifications = lrParams.lensCorrections != LensCorrectionsModel()
+        )
+    )
+    else -> emptyList()
+}

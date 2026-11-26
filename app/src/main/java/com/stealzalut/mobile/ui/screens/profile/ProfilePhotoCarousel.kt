@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,7 +42,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
@@ -53,6 +51,8 @@ import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.core.image.SampledBitmapLoader
 import com.stealzalut.mobile.data.model.SavedGradedImage
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.components.parseHexSafely
 import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.szlColors
@@ -136,19 +136,16 @@ fun ProfilePhotoCarouselContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingNormal),
+                .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingExtraSmall),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.carousel_close),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                    .clickable(role = Role.Button, onClick = onDismiss)
-                    .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingExtraSmall)
+            SzlHeaderPillButton(
+                label = stringResource(R.string.carousel_close),
+                onClick = onDismiss,
+                borderColor = null,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = stringResource(R.string.carousel_counter, pagerState.currentPage + 1, images.size),
@@ -157,15 +154,12 @@ fun ProfilePhotoCarouselContent(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = stringResource(R.string.carousel_delete),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                    .clickable(role = Role.Button) { onDelete(currentImage) }
-                    .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingExtraSmall)
+            SzlHeaderPillButton(
+                label = stringResource(R.string.carousel_delete),
+                onClick = { onDelete(currentImage) },
+                borderColor = null,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.error
             )
         }
 
@@ -402,59 +396,26 @@ fun ProfilePhotoCarouselContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
                 ) {
-                    CarouselActionPill(
+                    SzlTactileChip(
                         label = stringResource(R.string.carousel_btn_share),
-                        isPrimary = true,
+                        selected = true,
                         onClick = { onShare(currentImage) },
                         modifier = Modifier.weight(1f)
                     )
-                    CarouselActionPill(
+                    SzlTactileChip(
                         label = stringResource(R.string.carousel_btn_editor),
-                        isPrimary = false,
+                        selected = false,
                         onClick = { onOpenInEditor(currentImage) },
                         modifier = Modifier.weight(1f)
                     )
-                    CarouselActionPill(
+                    SzlTactileChip(
                         label = stringResource(R.string.carousel_btn_lut),
-                        isPrimary = false,
+                        selected = false,
                         onClick = { onExportCube(currentImage) },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CarouselActionPill(
-    label: String,
-    isPrimary: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (isPrimary) null else BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.defaultMinSize(minHeight = AppDimens.ButtonHeightCompact)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingSmall),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

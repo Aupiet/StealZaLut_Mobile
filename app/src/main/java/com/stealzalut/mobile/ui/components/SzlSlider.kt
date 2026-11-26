@@ -1,9 +1,11 @@
 package com.stealzalut.mobile.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.ui.theme.fonts
 import com.stealzalut.mobile.ui.theme.icons
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -53,10 +57,9 @@ import kotlin.math.roundToInt
  * Features:
  * - Clean, solid 4dp track with amber active portion and large round thumb.
  * - Value badge formatted with JetBrains Mono (FontSpec.mono) tabular figures.
- * - Double-tap / tap on badge to reset to defaultValue.
- * - Zero intrusive tick marks or clunky buttons by default.
+ * - Double-tap / tap on badge or discrete 1-tap `x` button to reset to defaultValue.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SzlSlider(
     title: String,
@@ -75,12 +78,23 @@ fun SzlSlider(
 ) {
     val haptic = LocalHapticFeedback.current
     val percentage = (value * AppConstants.INTENSITY_PERCENT_MULTIPLIER).roundToInt()
-    val isModified = value > min
+    val isModified = abs(value - defaultValue) > 0.001f
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Header: Title and Interactive Reset Percentage Badge (JetBrains Mono)
+        // Header: Title, Interactive Reset Percentage Badge (JetBrains Mono), and discrete 1-tap reset button
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {},
+                    onDoubleClick = {
+                        if (isModified) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onValueChange(defaultValue)
+                            onValueChangeFinished?.invoke()
+                        }
+                    }
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -107,34 +121,68 @@ fun SzlSlider(
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(AppDimens.CornerRadiusMedium),
-                color = if (isModified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(
-                    AppDimens.BorderThin,
-                    if (isModified) MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-                ),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(AppDimens.CornerRadiusMedium))
-                    .clickable(
-                        role = Role.Button,
-                        enabled = isModified
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onValueChange(defaultValue)
-                    }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
             ) {
-                Text(
-                    text = "$percentage %",
-                    modifier = Modifier.padding(
-                        horizontal = AppDimens.SpacingMedium,
-                        vertical = AppDimens.SpacingMicro
+                Surface(
+                    shape = RoundedCornerShape(AppDimens.CornerRadiusMedium),
+                    color = if (isModified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(
+                        AppDimens.BorderThin,
+                        if (isModified) MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
                     ),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = com.stealzalut.mobile.ui.theme.SzlTheme.fonts.mono),
-                    fontWeight = FontWeight.Bold,
-                    color = if (isModified) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AppDimens.CornerRadiusMedium))
+                        .clickable(
+                            role = Role.Button,
+                            enabled = isModified
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onValueChange(defaultValue)
+                            onValueChangeFinished?.invoke()
+                        }
+                ) {
+                    Text(
+                        text = "$percentage %",
+                        modifier = Modifier.padding(
+                            horizontal = AppDimens.SpacingMedium,
+                            vertical = AppDimens.SpacingMicro
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = com.stealzalut.mobile.ui.theme.SzlTheme.fonts.mono),
+                        fontWeight = FontWeight.Bold,
+                        color = if (isModified) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (isModified) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onValueChange(defaultValue)
+                            onValueChangeFinished?.invoke()
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(
+                            AppDimens.BorderThin,
+                            MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(AppDimens.SliderResetButtonSize)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = MaterialTheme.icons.actionClose,
+                                contentDescription = stringResource(R.string.editor_slider_reset_desc, title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(AppDimens.IconMicro)
+                            )
+                        }
+                    }
+                }
             }
         }
 

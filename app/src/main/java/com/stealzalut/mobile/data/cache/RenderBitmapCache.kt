@@ -32,22 +32,26 @@ data class RenderCacheKey(
             zoneOverrides: Map<Int, Int>,
             zoneWeights: Map<Int, Float>
         ): Int {
-            var h = 0
-            if (zoneOverrides.isNotEmpty()) {
-                zoneOverrides.entries.sortedBy { it.key }.forEach { (k, v) ->
-                    h = 31 * h + k
-                    h = 31 * h + v
-                }
-            }
-            if (zoneWeights.isNotEmpty()) {
-                zoneWeights.entries.sortedBy { it.key }.forEach { (k, v) ->
+            val activeWeights = zoneWeights.entries
+                .mapNotNull { (k, v) ->
                     val q = (v.coerceIn(0f, 1.5f) * 100f).roundToInt()
-                    if (q != 100) {
-                        h = 31 * h + (k * 1009 + q)
-                    }
+                    if (q != 100) k to q else null
                 }
+                .sortedBy { it.first }
+            if (zoneOverrides.isEmpty() && activeWeights.isEmpty()) return 0
+
+            var h = 17
+            zoneOverrides.entries.sortedBy { it.key }.forEach { (k, v) ->
+                h = 31 * h + 1
+                h = 31 * h + k
+                h = 31 * h + v
             }
-            return h
+            activeWeights.forEach { (k, q) ->
+                h = 31 * h + 2
+                h = 31 * h + k
+                h = 31 * h + q
+            }
+            return if (h == 0) 1 else h
         }
 
         fun create(

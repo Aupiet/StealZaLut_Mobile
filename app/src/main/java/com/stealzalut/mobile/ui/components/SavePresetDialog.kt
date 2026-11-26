@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,26 +69,24 @@ fun SavePresetDialog(
                 )
 
                 // Recipe Summary Card
-                Surface(
-                    shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_CONTAINER_MEDIUM),
-                    modifier = Modifier.fillMaxWidth()
+                SzlBlockCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_CONTAINER_MEDIUM),
+                    contentPadding = AppDimens.SpacingNormal,
+                    contentSpacing = AppDimens.SpacingExtraSmall
                 ) {
-                    Column(modifier = Modifier.padding(AppDimens.SpacingNormal)) {
-                        Text(
-                            text = "${stringResource(R.string.wizard_step_3_method_title)} : $methodName",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${stringResource(R.string.wizard_step_3_intensity_title)} : $percentage% • $lutLabel",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (paletteHexes.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(AppDimens.SpacingSmall))
-                            PaletteSwatchesView(title = stringResource(R.string.palettes_swatches_title), colors = paletteHexes)
-                        }
+                    Text(
+                        text = "${stringResource(R.string.wizard_step_3_method_title)} : $methodName",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${stringResource(R.string.wizard_step_3_intensity_title)} : $percentage% • $lutLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (paletteHexes.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(AppDimens.SpacingMicro))
+                        PaletteSwatchesView(title = stringResource(R.string.palettes_swatches_title), colors = paletteHexes)
                     }
                 }
 

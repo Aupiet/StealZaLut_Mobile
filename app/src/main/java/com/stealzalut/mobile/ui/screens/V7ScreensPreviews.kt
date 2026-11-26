@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.stealzalut.mobile.BuildConfig
 import com.stealzalut.mobile.ui.preview.StudioPreviewFixtures
-import com.stealzalut.mobile.ui.screens.guide.FeatureGuideRegistry
 import com.stealzalut.mobile.ui.screens.profile.ProfilePhotoCarouselContent
+import com.stealzalut.mobile.ui.screens.settings.LutThemeSheetContent
 import com.stealzalut.mobile.ui.theme.AppThemes
 import com.stealzalut.mobile.ui.theme.StealZaLut_MobileTheme
 
@@ -16,21 +16,15 @@ fun ProfileV7Preview() {
         ProfileScreenContent(
             savedImages = StudioPreviewFixtures.sampleGalleryImagesForV7Preview(),
             savedPresets = StudioPreviewFixtures.samplePresetsForLandingPreview(),
-            recentPhotos = StudioPreviewFixtures.sampleRecentPhotosForPreview(),
-            recentThumbnails = StudioPreviewFixtures.sampleRecentThumbsForPreview(),
-            totalCacheMb = 4.2,
             selectedTab = 0,
             onSelectTab = {},
             onImportCubeClick = {},
             onPhotoClick = {},
+            onPresetTap = {},
             onExportPresetCube = {},
+            onCreateThemeFromPreset = {},
             onDeletePreset = {},
-            onOpenRecentPhoto = {},
-            onRemoveRecentPhoto = {},
-            onClearRecentPhotos = {},
             onNavigateToStudio = {},
-            photoCountOverride = 18,
-            presetCountOverride = 12,
             previewImageBitmaps = StudioPreviewFixtures.sampleGalleryBitmapsForV7Preview()
         )
     }
@@ -38,18 +32,38 @@ fun ProfileV7Preview() {
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
-fun ProfileCarouselPreview() {
+fun ProfilePresetsV9Preview() {
+    StealZaLut_MobileTheme(themeId = AppThemes.DEFAULT_THEME_ID) {
+        ProfileScreenContent(
+            savedImages = StudioPreviewFixtures.sampleGalleryImagesForV7Preview(),
+            savedPresets = StudioPreviewFixtures.samplePresetsForLandingPreview(),
+            selectedTab = 1,
+            onSelectTab = {},
+            onImportCubeClick = {},
+            onPhotoClick = {},
+            onPresetTap = {},
+            onExportPresetCube = {},
+            onCreateThemeFromPreset = {},
+            onDeletePreset = {},
+            onNavigateToStudio = {},
+            previewImageBitmaps = StudioPreviewFixtures.sampleGalleryBitmapsForV7Preview()
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+fun ProfilePhotoCarouselPreview() {
     StealZaLut_MobileTheme(themeId = AppThemes.DEFAULT_THEME_ID) {
         ProfilePhotoCarouselContent(
-            images = StudioPreviewFixtures.sampleGalleryImagesForV7Preview().take(5),
-            initialIndex = 1,
+            images = StudioPreviewFixtures.sampleGalleryImagesForV7Preview(),
+            initialIndex = 0,
             onDismiss = {},
             onShare = {},
             onOpenInEditor = {},
             onExportCube = {},
             onDelete = {},
-            previewBitmaps = StudioPreviewFixtures.sampleGalleryBitmapsForV7Preview(),
-            previewOriginalBitmaps = StudioPreviewFixtures.sampleGalleryOriginalsForV7Preview()
+            previewBitmaps = StudioPreviewFixtures.sampleGalleryBitmapsForV7Preview()
         )
     }
 }
@@ -58,17 +72,34 @@ fun ProfileCarouselPreview() {
 @Composable
 fun SettingsV7Preview() {
     StealZaLut_MobileTheme(themeId = AppThemes.DEFAULT_THEME_ID) {
-        SettingsHubContent(
+        SettingsScreenContent(
             settings = StudioPreviewFixtures.sampleAppSettingsForV7Preview(),
-            recentCacheSizeMb = 6.4,
+            storageUsedMb = 6.4f,
             currentLanguageTag = "fr",
-            guideCount = FeatureGuideRegistry.items.size,
             versionName = BuildConfig.VERSION_NAME,
             onSelectTheme = {},
-            onNavigateToSubPage = {},
-            onNavigateToGuide = {},
+            onSelectLutSize = {},
+            onOpenLutThemeSheet = {},
+            onOpenExportSheet = {},
+            onOpenAlgorithmSheet = {},
+            onOpenLanguageSheet = {},
             onClearRecentPhotos = {},
-            onClearCache = {}
+            onClearCache = {},
+            onNavigateToGuide = {},
+            onOpenMaintenance = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+fun LutThemeSheetV9Preview() {
+    StealZaLut_MobileTheme(themeId = AppThemes.DEFAULT_THEME_ID) {
+        LutThemeSheetContent(
+            savedPresets = StudioPreviewFixtures.samplePresetsForLandingPreview(),
+            onImportCubeClick = {},
+            onApplyTheme = {},
+            onDismiss = {}
         )
     }
 }

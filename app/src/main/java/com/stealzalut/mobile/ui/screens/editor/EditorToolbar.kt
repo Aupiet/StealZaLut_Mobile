@@ -3,9 +3,9 @@ package com.stealzalut.mobile.ui.screens.editor
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +40,7 @@ import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.ui.theme.SzlIconSet
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
+import com.stealzalut.mobile.ui.viewmodel.delegate.EditorToolPole
 
 data class EditorToolItem(
     val id: Int,
@@ -49,35 +49,29 @@ data class EditorToolItem(
 )
 
 /**
- * Ergonomic one-hand Lightroom-style bottom tool bar conforming to Figma [APRÈS] Éditeur / Viewport.
- * Features:
- * - 10 dedicated photo develop tools with vertical icon-over-short-label layout.
- * - Fixed 68dp item width showing 5 tools + peeking 6th tool on standard 390dp screens.
- * - Active amber indicator pill and modified status dot indicator.
- * - Full WCAG-compliant touch targets (>= 48dp) with horizontal fluid scrolling.
+ * V10 6-Pole Bottom Tool Rail (Figma Screens 28, 29, 30):
+ * Lumière | Couleur | Effets | Détail | Recadrer | Presets.
+ * Equal-width 6 items fitting any screen width without horizontal clipping, >= 48dp touch targets,
+ * amber modification dot, and dimmed state indicator when muted.
  */
 @Composable
 fun EditorToolbar(
     activeTool: Int,
     onSelectTool: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    activeModifications: Set<Int> = emptySet()
+    activeModifications: Set<Int> = emptySet(),
+    mutedToolIds: Set<Int> = emptySet()
 ) {
-    val scrollState = rememberScrollState()
     val iconSet = MaterialTheme.icons
 
     val tools = remember {
         listOf(
-            EditorToolItem(0, { it.toolCrop }, R.string.tool_label_crop),
-            EditorToolItem(1, { it.toolBasic }, R.string.tool_label_basic),
-            EditorToolItem(2, { it.toolToneCurve }, R.string.tool_label_curves),
-            EditorToolItem(3, { it.toolColorMixer }, R.string.tool_label_hsl),
-            EditorToolItem(4, { it.toolColorGrading }, R.string.tool_label_3way),
-            EditorToolItem(5, { it.toolDetail }, R.string.tool_label_detail),
-            EditorToolItem(6, { it.toolEffects }, R.string.tool_label_effects),
-            EditorToolItem(7, { it.toolCalibration }, R.string.tool_label_calibration),
-            EditorToolItem(8, { it.toolGeometry }, R.string.tool_label_geometry),
-            EditorToolItem(9, { it.toolLens }, R.string.tool_label_optics)
+            EditorToolItem(EditorToolPole.LIGHT, { it.statusBrightness }, R.string.editor_pole_light),
+            EditorToolItem(EditorToolPole.COLOR, { it.toolColorMixer }, R.string.editor_pole_color),
+            EditorToolItem(EditorToolPole.EFFECTS, { it.toolEffects }, R.string.editor_pole_effects),
+            EditorToolItem(EditorToolPole.DETAIL, { it.toolDetail }, R.string.editor_pole_detail),
+            EditorToolItem(EditorToolPole.CROP, { it.toolCrop }, R.string.editor_pole_crop),
+            EditorToolItem(EditorToolPole.PRESETS, { it.actionPalette }, R.string.editor_pole_presets)
         )
     }
 
@@ -85,7 +79,7 @@ fun EditorToolbar(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppDimens.CornerRadiusMedium),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_CONTAINER_HIGH),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             AppDimens.BorderThin,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
         )
@@ -93,14 +87,14 @@ fun EditorToolbar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(scrollState)
-                .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingExtraSmall),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall),
+                .padding(horizontal = AppDimens.SpacingExtraSmall, vertical = AppDimens.SpacingExtraSmall),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
             verticalAlignment = Alignment.CenterVertically
         ) {
             tools.forEach { tool ->
                 val isSelected = activeTool == tool.id
                 val hasModifications = tool.id in activeModifications
+                val isMuted = tool.id in mutedToolIds
 
                 val targetBgColor = if (isSelected) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
@@ -126,11 +120,12 @@ fun EditorToolbar(
 
                 Column(
                     modifier = Modifier
-                        .width(AppDimens.EditorToolItemWidth)
+                        .weight(1f)
                         .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusMedium))
                         .background(animatedBg)
                         .clickable { onSelectTool(tool.id) }
+                        .alpha(if (isMuted) 0.55f else 1f)
                         .padding(horizontal = AppDimens.SpacingMicro, vertical = AppDimens.SpacingExtraSmall),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -142,12 +137,15 @@ fun EditorToolbar(
                             tint = animatedContentColor,
                             modifier = Modifier.size(AppDimens.IconNormal)
                         )
-                        if (hasModifications) {
+                        if (hasModifications || isMuted) {
                             Box(
                                 modifier = Modifier
-                                    .size(AppDimens.SpacingSmall)
+                                    .size(AppDimens.SubTabDotSize)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.szlColors.toolActiveDot)
+                                    .background(
+                                        if (isMuted) MaterialTheme.szlColors.warning
+                                        else MaterialTheme.szlColors.toolActiveDot
+                                    )
                             )
                         }
                     }

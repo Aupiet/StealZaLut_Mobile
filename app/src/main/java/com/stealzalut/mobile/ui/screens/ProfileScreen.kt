@@ -8,16 +8,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,8 +28,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -59,14 +53,20 @@ import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.core.image.SampledBitmapLoader
-import com.stealzalut.mobile.data.cache.RecentSourcePhoto
+import com.stealzalut.mobile.core.image.ThumbnailMemoryCache
 import com.stealzalut.mobile.data.model.ColorimetryPreset
+import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.data.model.SavedGradedImage
-import com.stealzalut.mobile.ui.components.PresetThumbnailImage
+import com.stealzalut.mobile.ui.components.SzlActionRow
+import com.stealzalut.mobile.ui.components.SzlBottomSheetContainer
 import com.stealzalut.mobile.ui.components.SzlEmptyState
+import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
+import com.stealzalut.mobile.ui.components.SzlMediaCard
+import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.navigation.AppDestination
 import com.stealzalut.mobile.ui.screens.profile.ProfilePhotoCarouselDialog
-import com.stealzalut.mobile.ui.theme.LocalFontSpec
+import com.stealzalut.mobile.ui.theme.LutThemeGenerator
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
@@ -74,11 +74,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private const val GALLERY_TILE_MAX_DIM = 360
+
 /**
- * Instagram-style Creator Profile & Portfolio (Figma V7 `26:171`):
- * - Creator header with `SZL` monogram + tabular counters (`Photos`, `Presets`, `Cache`) + `+ .cube`.
- * - 3 tabs: `Galerie` (3x3 edge-to-edge 360px grid -> opens `ProfilePhotoCarouselDialog`),
- *   `Presets` (2-column grid with real reference thumbnails), `Récents` (3-column grid with remove & clear).
+ * Library / Profile V9 (Figma 23 & 24):
+ * - Direct header (`Bibliothèque` + `+ .cube`, zero Instagram monogram/counters).
+ * - 2 full-width 50/50 segmented tabs (`Galerie` | `Presets`, >= 48dp height).
+ * - `Galerie`: 3x3 square grid with LRU-cached thumbnails, LUT badge, and `ProfilePhotoCarouselDialog`.
+ * - `Presets`: 2-column rich cards with zero main-thread disk I/O (instant tab switch).
  */
 @Composable
 fun ProfileScreen(
@@ -89,24 +92,10 @@ fun ProfileScreen(
     val context: Context = LocalContext.current
     val shareChooserTitle = stringResource(R.string.detail_btn_share)
     var carouselInitialIndex by remember { mutableStateOf<Int?>(null) }
-    var recentsVersion by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        viewModel.loadSavedImages()
-        viewModel.loadSavedPresets()
-        viewModel.refreshCacheSize()
-        recentsVersion++
-    }
-
-    val recentPhotos = remember(recentsVersion, uiState.recentCacheSizeMb) {
-        viewModel.listRecentSourcePhotos()
-    }
-    val recentThumbnails = remember(recentPhotos) {
-        buildMap {
-            recentPhotos.forEach { photo ->
-                viewModel.loadRecentThumbnail(photo)?.let { put(photo.id, it) }
-            }
-        }
+        if (uiState.savedImages.isEmpty()) viewModel.loadSavedImages()
+        if (uiState.savedPresets.isEmpty()) viewModel.loadSavedPresets()
     }
 
     val importCubeLauncher = rememberLauncherForActivityResult(
@@ -146,24 +135,17 @@ fun ProfileScreen(
     ProfileScreenContent(
         savedImages = uiState.savedImages,
         savedPresets = uiState.savedPresets,
-        recentPhotos = recentPhotos,
-        recentThumbnails = recentThumbnails,
-        totalCacheMb = uiState.cacheSizeMb + uiState.recentCacheSizeMb,
-        selectedTab = uiState.profileSelectedTab.coerceIn(0, 2),
+        selectedTab = uiState.profileSelectedTab.coerceIn(0, 1),
         onSelectTab = viewModel::setProfileTab,
         onImportCubeClick = { importCubeLauncher.launch("*/*") }, // GUARD_ALLOW
         onPhotoClick = { index -> carouselInitialIndex = index },
+        onPresetTap = { preset -> viewModel.openPresetInEditor(preset) },
         onExportPresetCube = { preset -> viewModel.exportAndShareCubeFromPreset(context, preset) },
+        onCreateThemeFromPreset = { preset ->
+            val config = LutThemeGenerator.generateFromPreset(preset)
+            viewModel.applyCustomLutTheme(config)
+        },
         onDeletePreset = { id -> viewModel.deletePreset(id) },
-        onOpenRecentPhoto = { photo -> viewModel.openRecentPhotoInStudio(photo) },
-        onRemoveRecentPhoto = { id ->
-            viewModel.removeRecentPhoto(id)
-            recentsVersion++
-        },
-        onClearRecentPhotos = {
-            viewModel.clearRecentPhotos()
-            recentsVersion++
-        },
         onNavigateToStudio = { viewModel.navigateTo(AppDestination.STUDIO) },
         modifier = modifier
     )
@@ -173,26 +155,61 @@ fun ProfileScreen(
 fun ProfileScreenContent(
     savedImages: List<SavedGradedImage>,
     savedPresets: List<ColorimetryPreset>,
-    recentPhotos: List<RecentSourcePhoto>,
-    recentThumbnails: Map<String, Bitmap>,
-    totalCacheMb: Double,
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
     onImportCubeClick: () -> Unit,
     onPhotoClick: (Int) -> Unit,
+    onPresetTap: (ColorimetryPreset) -> Unit,
     onExportPresetCube: (ColorimetryPreset) -> Unit,
+    onCreateThemeFromPreset: (ColorimetryPreset) -> Unit,
     onDeletePreset: (String) -> Unit,
-    onOpenRecentPhoto: (RecentSourcePhoto) -> Unit,
-    onRemoveRecentPhoto: (String) -> Unit,
-    onClearRecentPhotos: () -> Unit,
     onNavigateToStudio: () -> Unit,
-    photoCountOverride: Int? = null,
-    presetCountOverride: Int? = null,
     previewImageBitmaps: Map<String, Bitmap> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
-    val titleFont = LocalFontSpec.current.title
-    val monoFont = LocalFontSpec.current.mono
+    val clampedTab = selectedTab.coerceIn(0, 1)
+    var actionSheetPreset by remember { mutableStateOf<ColorimetryPreset?>(null) }
+
+    actionSheetPreset?.let { preset ->
+        SzlBottomSheetContainer(
+            title = preset.name,
+            onDismiss = { actionSheetPreset = null }
+        ) {
+            SzlActionRow(
+                title = stringResource(R.string.preset_action_open_editor),
+                leadingIcon = MaterialTheme.icons.navEditor,
+                onClick = {
+                    actionSheetPreset = null
+                    onPresetTap(preset)
+                }
+            )
+            SzlActionRow(
+                title = stringResource(R.string.preset_action_share_cube),
+                leadingIcon = MaterialTheme.icons.actionExport,
+                onClick = {
+                    actionSheetPreset = null
+                    onExportPresetCube(preset)
+                }
+            )
+            SzlActionRow(
+                title = stringResource(R.string.preset_action_create_theme),
+                leadingIcon = MaterialTheme.icons.actionPalette,
+                onClick = {
+                    actionSheetPreset = null
+                    onCreateThemeFromPreset(preset)
+                }
+            )
+            SzlActionRow(
+                title = stringResource(R.string.profile_btn_delete),
+                leadingIcon = MaterialTheme.icons.actionDelete,
+                isDestructive = true,
+                onClick = {
+                    actionSheetPreset = null
+                    onDeletePreset(preset.id)
+                }
+            )
+        }
+    }
 
     Column(
         modifier = modifier
@@ -200,117 +217,56 @@ fun ProfileScreenContent(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // --- Top Bar: Title + "+ .cube" pill ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingMedium),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.nav_profile),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = titleFont,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Surface(
-                onClick = onImportCubeClick,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary
-            ) {
-                Text(
-                    text = stringResource(R.string.profile_import_cube_btn),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingLarge, vertical = AppDimens.SpacingSmall)
+        // --- Direct Top Header: Bibliothèque + "+ .cube" pill ---
+        SzlScreenTopBar(
+            title = stringResource(R.string.library_title),
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
+            trailingAction = {
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.profile_import_cube_btn),
+                    onClick = onImportCubeClick,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    borderColor = null
                 )
             }
-        }
+        )
 
-        // --- Creator Instagram Header: Monogram Avatar + 3 Counters ---
-        Row(
+        // --- Segmented 50/50 Tabs (Galerie | Presets, >= 48dp) ---
+        Surface(
+            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingSmall),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
+                .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingSmall)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = BorderStroke(AppDimens.BorderThick, MaterialTheme.colorScheme.primary),
-                modifier = Modifier.size(AppDimens.ProfileAvatarSize)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.profile_monogram),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = titleFont,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppDimens.SpacingExtraSmall),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
             ) {
-                ProfileStatColumn(
-                    value = (photoCountOverride ?: savedImages.size).toString(),
-                    label = stringResource(R.string.profile_stat_photos),
-                    monoFont = monoFont,
+                SzlTactileChip(
+                    label = stringResource(R.string.profile_tab_gallery_v7),
+                    selected = clampedTab == 0,
+                    onClick = { onSelectTab(0) },
+                    unselectedContainerColor = MaterialTheme.colorScheme.surface,
+                    showBorderWhenUnselected = false,
                     modifier = Modifier.weight(1f)
                 )
-                ProfileStatColumn(
-                    value = (presetCountOverride ?: savedPresets.size).toString(),
-                    label = stringResource(R.string.profile_stat_presets),
-                    monoFont = monoFont,
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileStatColumn(
-                    value = stringResource(R.string.profile_cache_mb_fmt, totalCacheMb),
-                    label = stringResource(R.string.profile_stat_cache),
-                    monoFont = monoFont,
+                SzlTactileChip(
+                    label = stringResource(R.string.profile_tab_presets_v7),
+                    selected = clampedTab == 1,
+                    onClick = { onSelectTab(1) },
+                    unselectedContainerColor = MaterialTheme.colorScheme.surface,
+                    showBorderWhenUnselected = false,
                     modifier = Modifier.weight(1f)
                 )
             }
-        }
-
-        // --- 3 Pill Tabs (Galerie / Presets / Récents) ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingSmall),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
-        ) {
-            ProfileTabPill(
-                label = stringResource(R.string.profile_tab_gallery_v7),
-                selected = selectedTab == 0,
-                onClick = { onSelectTab(0) },
-                modifier = Modifier.weight(1f)
-            )
-            ProfileTabPill(
-                label = stringResource(R.string.profile_tab_presets_v7),
-                selected = selectedTab == 1,
-                onClick = { onSelectTab(1) },
-                modifier = Modifier.weight(1f)
-            )
-            ProfileTabPill(
-                label = stringResource(R.string.profile_tab_recents_v7),
-                selected = selectedTab == 2,
-                onClick = { onSelectTab(2) },
-                modifier = Modifier.weight(1f)
-            )
         }
 
         // --- Tab Content ---
@@ -319,195 +275,68 @@ fun ProfileScreenContent(
                 .fillMaxWidth()
                 .weight(1f)
                 .background(
-                    if (selectedTab == 0) MaterialTheme.szlColors.photoDarkroom
+                    if (clampedTab == 0) MaterialTheme.szlColors.photoDarkroom
                     else MaterialTheme.colorScheme.background
                 )
         ) {
-            when (selectedTab) {
-                0 -> {
-                    if (savedImages.isEmpty()) {
-                        SzlEmptyState(
-                            icon = MaterialTheme.icons.navProfile,
-                            title = stringResource(R.string.profile_no_photos_title),
-                            description = stringResource(R.string.profile_no_photos_desc),
-                            actionLabel = stringResource(R.string.nav_studio),
-                            onAction = onNavigateToStudio
-                        )
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                            contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
-                                GallerySquareTile(
-                                    image = image,
-                                    previewBitmap = previewImageBitmaps[image.id],
-                                    onClick = { onPhotoClick(index) }
-                                )
-                            }
+            if (clampedTab == 0) {
+                if (savedImages.isEmpty()) {
+                    SzlEmptyState(
+                        icon = MaterialTheme.icons.navProfile,
+                        title = stringResource(R.string.profile_no_photos_title),
+                        description = stringResource(R.string.profile_no_photos_desc),
+                        actionLabel = stringResource(R.string.nav_studio),
+                        onAction = onNavigateToStudio
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                        contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
+                            GallerySquareTile(
+                                image = image,
+                                previewBitmap = previewImageBitmaps[image.id],
+                                onClick = { onPhotoClick(index) }
+                            )
                         }
                     }
                 }
-
-                1 -> {
-                    if (savedPresets.isEmpty()) {
-                        SzlEmptyState(
-                            icon = MaterialTheme.icons.toolColorMixer,
-                            title = stringResource(R.string.profile_no_themes_title),
-                            description = stringResource(R.string.profile_no_themes_desc),
-                            actionLabel = stringResource(R.string.nav_studio),
-                            onAction = onNavigateToStudio
-                        )
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
-                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
-                            contentPadding = PaddingValues(
-                                start = AppDimens.SpacingSpacious,
-                                end = AppDimens.SpacingSpacious,
-                                top = AppDimens.SpacingSmall,
-                                bottom = AppDimens.ListBottomPadding
-                            ),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(savedPresets, key = { "preset_${it.id}" }) { preset ->
-                                ProfilePresetGridCard(
-                                    preset = preset,
-                                    onExportCube = { onExportPresetCube(preset) },
-                                    onDelete = { onDeletePreset(preset.id) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    if (recentPhotos.isEmpty()) {
-                        SzlEmptyState(
-                            icon = MaterialTheme.icons.actionAddPhoto,
-                            title = stringResource(R.string.profile_no_recents_title),
-                            description = stringResource(R.string.profile_no_recents_desc),
-                            actionLabel = stringResource(R.string.nav_studio),
-                            onAction = onNavigateToStudio
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingSmall),
-                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.studio_landing_recent_count, recentPhotos.size),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = monoFont,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = stringResource(R.string.recent_photos_btn_clear),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                                        .clickable(role = Role.Button, onClick = onClearRecentPhotos)
-                                        .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
-                                )
-                            }
-
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
-                                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
-                                contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(recentPhotos, key = { "prof_recent_${it.id}" }) { photo ->
-                                    RecentPhotoGridTile(
-                                        photo = photo,
-                                        thumbnail = recentThumbnails[photo.id],
-                                        onClick = { onOpenRecentPhoto(photo) },
-                                        onRemove = { onRemoveRecentPhoto(photo.id) }
-                                    )
-                                }
-                            }
+            } else {
+                if (savedPresets.isEmpty()) {
+                    SzlEmptyState(
+                        icon = MaterialTheme.icons.toolColorMixer,
+                        title = stringResource(R.string.profile_no_themes_title),
+                        description = stringResource(R.string.profile_no_themes_desc),
+                        actionLabel = stringResource(R.string.nav_studio),
+                        onAction = onNavigateToStudio
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                        contentPadding = PaddingValues(
+                            start = AppDimens.SpacingSpacious,
+                            end = AppDimens.SpacingSpacious,
+                            top = AppDimens.SpacingSmall,
+                            bottom = AppDimens.ListBottomPadding
+                        ),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(savedPresets, key = { "preset_${it.id}" }) { preset ->
+                            LibraryPresetCard(
+                                preset = preset,
+                                onClick = { onPresetTap(preset) },
+                                onLongClick = { actionSheetPreset = preset }
+                            )
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ProfileStatColumn(
-    value: String,
-    label: String,
-    monoFont: androidx.compose.ui.text.font.FontFamily,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontFamily = monoFont,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun ProfileTabPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (selected) null else BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.defaultMinSize(minHeight = AppDimens.PillHeightCompact)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingSmall),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -518,13 +347,18 @@ private fun GallerySquareTile(
     previewBitmap: Bitmap?,
     onClick: () -> Unit
 ) {
-    val thumb by produceState<Bitmap?>(initialValue = previewBitmap, image.filePath, previewBitmap) {
-        if (previewBitmap != null) {
-            value = previewBitmap
+    val cachedInitial = remember(image.filePath, previewBitmap) {
+        previewBitmap ?: ThumbnailMemoryCache.get(
+            ThumbnailMemoryCache.buildKey(image.filePath, GALLERY_TILE_MAX_DIM)
+        )
+    }
+    val thumb by produceState<Bitmap?>(initialValue = cachedInitial, image.filePath, previewBitmap) {
+        if (cachedInitial != null) {
+            value = cachedInitial
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
-            SampledBitmapLoader.decodeFile(File(image.filePath), maxDimension = 360)
+            SampledBitmapLoader.decodeFileCached(File(image.filePath), maxDimension = GALLERY_TILE_MAX_DIM)
         }
     }
 
@@ -550,159 +384,71 @@ private fun GallerySquareTile(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-    }
-}
 
-@Composable
-private fun ProfilePresetGridCard(
-    preset: ColorimetryPreset,
-    onExportCube: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            AppDimens.BorderThin,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            PresetThumbnailImage(
-                thumbnailPath = preset.thumbnailPath,
-                referenceImagePath = preset.referenceImagePath,
-                paletteHexes = preset.paletteHexes,
-                contentDescription = preset.name,
+        val badgeText = image.themeName?.takeIf { it.isNotBlank() }
+        if (badgeText != null) {
+            Surface(
+                shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
+                color = MaterialTheme.szlColors.overlayOnImage,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(AppDimens.CatalogRecommendedImageHeight)
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(AppDimens.SpacingSmall),
-                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
+                    .align(Alignment.BottomStart)
+                    .padding(AppDimens.SpacingSmall)
             ) {
                 Text(
-                    text = preset.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(
-                        R.string.studio_landing_preset_meta,
-                        preset.lutSize.size,
-                        stringResource(preset.method.displayNameRes)
-                    ),
+                    text = badgeText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.szlColors.onOverlayOnImage,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.SpacingSmall,
+                        vertical = AppDimens.SpacingMicro
+                    )
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onExportCube,
-                        modifier = Modifier.size(AppDimens.ViewportButtonSize)
-                    ) {
-                        Icon(
-                            imageVector = MaterialTheme.icons.actionExport,
-                            contentDescription = stringResource(R.string.profile_btn_export_cube),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(AppDimens.IconSmall)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(AppDimens.ViewportButtonSize)
-                    ) {
-                        Icon(
-                            imageVector = MaterialTheme.icons.actionDelete,
-                            contentDescription = stringResource(R.string.profile_btn_delete),
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(AppDimens.IconSmall)
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun RecentPhotoGridTile(
-    photo: RecentSourcePhoto,
-    thumbnail: Bitmap?,
+private fun LibraryPresetCard(
+    preset: ColorimetryPreset,
     onClick: () -> Unit,
-    onRemove: () -> Unit
+    onLongClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(AppDimens.CornerRadiusNormal))
-            .clickable(role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(AppDimens.CornerRadiusNormal))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(
-                    AppDimens.BorderThin,
-                    MaterialTheme.colorScheme.outlineVariant,
-                    RoundedCornerShape(AppDimens.CornerRadiusNormal)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (thumbnail != null && !thumbnail.isRecycled) {
-                Image(
-                    bitmap = thumbnail.asImageBitmap(),
-                    contentDescription = photo.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Icon(
-                    imageVector = MaterialTheme.icons.actionAddPhoto,
-                    contentDescription = photo.displayName,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(AppDimens.IconNormal)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(AppDimens.SpacingExtraSmall)
-                    .size(AppDimens.RecentDeleteBadgeSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.szlColors.overlayOnImage)
-                    .clickable(role = Role.Button, onClick = onRemove),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = MaterialTheme.icons.actionClose,
-                    contentDescription = stringResource(R.string.recent_photos_remove_cd),
-                    tint = MaterialTheme.szlColors.onOverlayOnImage,
-                    modifier = Modifier.size(AppDimens.RecentDeleteIconSize)
-                )
-            }
-        }
-        Text(
-            text = photo.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val initialSwatches = remember(preset.id, preset.paletteHexes, preset.cubeFilePath) {
+        LutThemeGenerator.extractFastPreviewHexes(preset)
     }
+    val swatches by produceState(
+        initialValue = initialSwatches,
+        preset.id,
+        preset.paletteHexes,
+        preset.cubeFilePath
+    ) {
+        if (preset.paletteHexes.size < 4 && !preset.cubeFilePath.isNullOrBlank()) {
+            value = LutThemeGenerator.resolvePreviewHexes(preset)
+        }
+    }
+
+    val hasCubeOnly = !preset.cubeFilePath.isNullOrBlank() &&
+        preset.referenceImagePath.isNullOrBlank() &&
+        preset.thumbnailPath.isNullOrBlank()
+    val displayGridSize = if (preset.lutSize == LutSize.HIGH) 65 else preset.lutSize.size
+    val tagLabel = if (hasCubeOnly) {
+        stringResource(R.string.preset_tag_cube)
+    } else {
+        stringResource(R.string.preset_tag_lut_size, displayGridSize)
+    }
+
+    SzlMediaCard(
+        title = preset.name,
+        thumbnailPath = preset.thumbnailPath,
+        referenceImagePath = preset.referenceImagePath,
+        paletteHexes = swatches,
+        swatches = swatches,
+        topBadge = tagLabel,
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
 }

@@ -177,8 +177,9 @@ fun EditorViewport(
                     .clip(RoundedCornerShape(AppDimens.CornerRadiusLarge)),
                 contentAlignment = Alignment.Center
             ) {
+                val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                 Image(
-                    bitmap = bmp.asImageBitmap(),
+                    bitmap = imageBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     colorFilter = gpuPreviewState.colorFilter,

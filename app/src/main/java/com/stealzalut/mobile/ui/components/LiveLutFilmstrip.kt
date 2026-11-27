@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,8 +138,9 @@ fun LiveLutFilmstrip(
                     ) {
                         val bmp = item.previewBitmap
                         if (bmp != null && !bmp.isRecycled) {
+                            val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                             Image(
-                                bitmap = bmp.asImageBitmap(),
+                                bitmap = imageBitmap,
                                 contentDescription = item.label,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop

@@ -73,8 +73,9 @@ fun PresetThumbnailImage(
 
     val activeBitmap = bitmap
     if (activeBitmap != null && !activeBitmap.isRecycled) {
+        val imageBitmap = remember(activeBitmap) { activeBitmap.asImageBitmap() }
         Image(
-            bitmap = activeBitmap.asImageBitmap(),
+            bitmap = imageBitmap,
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = ContentScale.Crop

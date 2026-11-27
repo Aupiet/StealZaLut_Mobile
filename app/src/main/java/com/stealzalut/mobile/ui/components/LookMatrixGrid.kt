@@ -424,8 +424,9 @@ private fun MatrixTileCard(
     ) {
         val bmp = tile.previewBitmap
         if (bmp != null && !bmp.isRecycled) {
+            val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = tile.label,
                 modifier = Modifier
                     .fillMaxSize()

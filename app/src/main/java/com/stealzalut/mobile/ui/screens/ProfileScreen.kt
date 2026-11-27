@@ -371,8 +371,9 @@ private fun GallerySquareTile(
     ) {
         val activeBmp = thumb
         if (activeBmp != null && !activeBmp.isRecycled) {
+            val imageBitmap = remember(activeBmp) { activeBmp.asImageBitmap() }
             Image(
-                bitmap = activeBmp.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = image.themeName ?: stringResource(R.string.profile_default_look_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

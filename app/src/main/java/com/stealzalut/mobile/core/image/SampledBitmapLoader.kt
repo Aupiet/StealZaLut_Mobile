@@ -1,5 +1,6 @@
 package com.stealzalut.mobile.core.image
 
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -27,6 +28,14 @@ object ThumbnailMemoryCache {
     fun put(key: String, bitmap: Bitmap) {
         if (!bitmap.isRecycled) {
             cache.put(key, bitmap)
+        }
+    }
+
+    fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            cache.evictAll()
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            cache.trimToSize(MAX_CACHE_BYTES / 2)
         }
     }
 

@@ -3,6 +3,7 @@ package com.stealzalut.mobile.ui.viewmodel
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.data.model.AppSettings
@@ -56,7 +57,7 @@ data class PendingExport(
  * 2. PALETTES : Palette extraction and saved presets library
  * 3. SETTINGS : Application preferences, algorithm defaults, and cache maintenance
  */
-@Immutable
+@Stable
 data class StealZaLutUiState(
     val currentDestination: AppDestination = AppDestination.STUDIO,
     val previousDestination: AppDestination? = null,

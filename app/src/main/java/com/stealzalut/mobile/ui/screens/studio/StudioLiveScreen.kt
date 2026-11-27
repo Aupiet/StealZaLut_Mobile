@@ -684,13 +684,15 @@ private fun SettingsAutoContent(
     onSliderChange: (Float, Float, Float, Float, Float, Float, Boolean) -> Unit,
     onSliderChangeFinished: () -> Unit
 ) {
-    val methods = listOf(
-        ColorTransferMethod.LOOK,
-        ColorTransferMethod.HM_MKL_HM,
-        ColorTransferMethod.OKLAB,
-        ColorTransferMethod.AMBIANCE
-    )
-    val orderedSizes = listOf(LutSize.STANDARD, LutSize.HIGH, LutSize.FAST)
+    val methods = remember {
+        listOf(
+            ColorTransferMethod.LOOK,
+            ColorTransferMethod.HM_MKL_HM,
+            ColorTransferMethod.OKLAB,
+            ColorTransferMethod.AMBIANCE
+        )
+    }
+    val orderedSizes = remember { listOf(LutSize.STANDARD, LutSize.HIGH, LutSize.FAST) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -1146,7 +1148,7 @@ private fun ExplorerContent(
                     contentPadding = PaddingValues(bottom = AppDimens.SpacingMedium),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(4) {
+                    items(4, key = { "explorer_skeleton_$it" }) {
                         ExplorerSkeletonCard()
                     }
                 }
@@ -1318,12 +1320,14 @@ private fun StudioLiveBottomTabBar(
     activeTab: StudioLiveTab,
     onTabSelected: (StudioLiveTab) -> Unit
 ) {
-    val tabs = listOf(
-        StudioLiveTab.LOOKS to stringResource(R.string.studio_live_tab_looks),
-        StudioLiveTab.SETTINGS to stringResource(R.string.studio_live_tab_settings),
-        StudioLiveTab.ZONES to stringResource(R.string.studio_live_tab_zones),
-        StudioLiveTab.EXPLORER to stringResource(R.string.studio_live_tab_explorer)
-    )
+    val tabs = remember {
+        listOf(
+            StudioLiveTab.LOOKS to R.string.studio_live_tab_looks,
+            StudioLiveTab.SETTINGS to R.string.studio_live_tab_settings,
+            StudioLiveTab.ZONES to R.string.studio_live_tab_zones,
+            StudioLiveTab.EXPLORER to R.string.studio_live_tab_explorer
+        )
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -1342,7 +1346,8 @@ private fun StudioLiveBottomTabBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { (tab, label) ->
+            tabs.forEach { (tab, labelRes) ->
+                val label = stringResource(labelRes)
                 val isSelected = tab == activeTab
                 Surface(
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),

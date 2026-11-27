@@ -6,6 +6,7 @@ import com.stealzalut.mobile.core.di.AppContainer
 import com.stealzalut.mobile.core.diagnostics.AppLog
 import com.stealzalut.mobile.core.diagnostics.CrashReporter
 import com.stealzalut.mobile.core.diagnostics.LogLevel
+import com.stealzalut.mobile.core.image.ThumbnailMemoryCache
 import com.stealzalut.mobile.data.cache.LruCacheManager
 import com.stealzalut.mobile.data.engine.EngineManager
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ class StealZaLutApplication : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        ThumbnailMemoryCache.onTrimMemory(level)
         if (::container.isInitialized) {
             container.renderBitmapCache.onTrimMemory(level)
             container.referenceCatalogSource.trimMemory(level)
@@ -56,6 +58,7 @@ class StealZaLutApplication : Application() {
 
     override fun onLowMemory() {
         super.onLowMemory()
+        ThumbnailMemoryCache.clear()
         if (::container.isInitialized) {
             container.renderBitmapCache.onLowMemory()
             container.referenceCatalogSource.clearMemoryCache()

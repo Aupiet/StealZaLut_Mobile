@@ -106,7 +106,8 @@ fun LookMatrixGrid(
     onOpenTileSliders: (String) -> Unit = {},
     onDismissTileSliders: () -> Unit = {},
     onUpdateTileSliders: (tileId: String, overrides: TileSliderOverrides) -> Unit = { _, _ -> },
-    onPromoteTileToStudio: (String) -> Unit = {}
+    onPromoteTileToStudio: (String) -> Unit = {},
+    showDeveloperTelemetry: Boolean = false
 ) {
     val transformableState: TransformableState = rememberTransformableState { zoomChange, offsetChange, _ ->
         onTransformChange(zoomChange, offsetChange)
@@ -121,18 +122,17 @@ fun LookMatrixGrid(
             .fillMaxSize()
             .background(MaterialTheme.szlColors.photoDarkroom)
     ) {
-        // Matrix Source Toggle Row (`4 Algos | 4 LUTs | Custom` + total render ms)
-        Row(
+        // Matrix Source Toggle Row (`4 Algos | 4 LUTs | Custom` + optional dev total render ms)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingMedium),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
         ) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 item(key = "mtx_4algos") {
                     SzlPillBadge(
@@ -161,12 +161,15 @@ fun LookMatrixGrid(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.matrix_total_ms, totalTimeMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.szlColors.success,
-                maxLines = 1
-            )
+            if (showDeveloperTelemetry) {
+                Text(
+                    text = stringResource(R.string.matrix_total_ms, totalTimeMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.szlColors.success,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
         }
 
         // 2x2 Synchronized Grid

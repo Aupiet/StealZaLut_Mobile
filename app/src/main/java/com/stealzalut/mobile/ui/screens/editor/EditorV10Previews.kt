@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.data.model.BasicAdjustmentsModel
+import com.stealzalut.mobile.data.model.ColorMixerModel
 import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.data.model.EditorParamsSnapshot
 import com.stealzalut.mobile.data.model.EditorProject
@@ -191,6 +192,72 @@ fun EditorV10DarkroomLightPreview() {
             onClearLut = {},
             onApplyPreset = {},
             onDeletePreset = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+fun EditorV10ColorHslPreview() {
+    val photo = remember { createSamplePreviewBitmap(360, 270) }
+    val lr = remember {
+        LightroomDevelopModel(
+            colorMixer = ColorMixerModel(
+                hueAqua = -18f,
+                satAqua = 28f,
+                lumAqua = 12f
+            )
+        )
+    }
+    StealZaLut_MobileTheme(themeId = AppThemes.DEFAULT_THEME_ID) {
+        StandaloneEditorContent(
+            uiState = StealZaLutUiState(
+                editorSourceBitmap = photo,
+                editorPreviewBitmap = photo,
+                editorCustomLutName = "Portra 400",
+                step2Intensity = 0.85f,
+                canUndo = true,
+                editorActiveTool = EditorToolPole.COLOR,
+                editorLightroomParams = lr,
+                editorCommittedSnapshot = EditorParamsSnapshot(lightroomParams = lr)
+            ),
+            recentPhotos = emptyList(),
+            onSelectImage = {},
+            onSelectRawDng = {},
+            onOpenRecentPhoto = {},
+            onOpenProject = {},
+            onRenameProject = { _, _ -> },
+            onDuplicateProject = {},
+            onDeleteProject = {},
+            onUndo = {},
+            onRedo = {},
+            onAutoEdit = {},
+            onOpenExport = {},
+            onReEditLutInStudio = {},
+            onToggleHistogram = {},
+            onCopySettings = {},
+            onPasteSettings = {},
+            onSelectTool = {},
+            onSelectCropSubTab = {},
+            onToggleToolMuted = {},
+            onResetPole = {},
+            onUpdateCropRegion = {},
+            onCropFinished = {},
+            onUpdateBasic = {},
+            onUpdateToneCurve = {},
+            onUpdateColorMixer = {},
+            onUpdateColorGrading = {},
+            onUpdateDetail = {},
+            onUpdateLensBlur = {},
+            onUpdateEffects = {},
+            onUpdateCalibration = {},
+            onUpdateTransform = {},
+            onUpdateLensCorrections = {},
+            onImportLut = {},
+            onClearLut = {},
+            onApplyPreset = {},
+            onDeletePreset = {},
+            initialSubTabs = mapOf(EditorToolPole.COLOR to 1)
         )
     }
 }

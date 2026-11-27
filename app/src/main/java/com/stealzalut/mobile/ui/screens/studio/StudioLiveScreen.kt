@@ -768,8 +768,9 @@ private fun SettingsAutoContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(orderedSizes, key = { "sz_${it.name}" }) { size ->
+                        val displayDim = if (size == LutSize.HIGH) 65 else size.size
                         SzlTactileChip(
-                            label = stringResource(R.string.studio_lut_grid_cube_short, size.size),
+                            label = stringResource(R.string.studio_lut_grid_cube_short, displayDim),
                             selected = state.lutSize == size,
                             useMonoFont = true,
                             unselectedContainerColor = MaterialTheme.colorScheme.surface,

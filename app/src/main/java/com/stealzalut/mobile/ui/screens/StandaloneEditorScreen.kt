@@ -476,25 +476,21 @@ fun StandaloneEditorContent(
                                 val isMuted = activeTool in uiState.mutedToolIds
                                 val canReset = activeTool in activeModifications || isMuted
 
+                                val isCropMode = activeTool == EditorToolPole.CROP
                                 SzlSubTabBar(
                                     tabs = subTabs,
                                     selectedTabId = activeSubTab,
                                     onSelectTab = { newSubTab ->
-                                        if (activeTool == EditorToolPole.CROP) {
+                                        if (isCropMode) {
                                             onSelectCropSubTab(newSubTab)
                                         } else {
                                             subTabByPole[activeTool] = newSubTab
                                         }
                                     },
                                     titleWhenSingleTab = if (subTabs.isEmpty()) stringResource(R.string.editor_presets_section_title) else null,
-                                    isMuted = isMuted,
-                                    onToggleMuted = { onToggleToolMuted(activeTool) },
-                                    onReset = {
-                                        if (activeTool == EditorToolPole.CROP) {
-                                            cropAspectRatio = CropAspectRatio.ORIGINAL
-                                        }
-                                        onResetPole(activeTool)
-                                    },
+                                    isMuted = if (isCropMode) null else isMuted,
+                                    onToggleMuted = if (isCropMode) null else ({ onToggleToolMuted(activeTool) }),
+                                    onReset = if (isCropMode) null else ({ onResetPole(activeTool) }),
                                     canReset = canReset
                                 )
 

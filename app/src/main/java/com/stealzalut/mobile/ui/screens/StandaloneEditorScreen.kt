@@ -388,6 +388,26 @@ fun StandaloneEditorContent(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
+                    val memoizedGpuDeltas = remember(
+                        uiState.editorLightroomParams,
+                        uiState.editorCropRegion,
+                        uiState.editorCustomLutPath,
+                        uiState.mutedToolIds,
+                        uiState.editorCommittedSnapshot,
+                        uiState.step3Exposure,
+                        uiState.step3Contrast,
+                        uiState.step3Highlights,
+                        uiState.step3Shadows,
+                        uiState.step3Temperature,
+                        uiState.step3Tint,
+                        uiState.step3Vibrance,
+                        uiState.step3Saturation,
+                        uiState.step3Clarity,
+                        uiState.step3Sharpen,
+                        uiState.step3Grain
+                    ) {
+                        uiState.editorGpuDeltas
+                    }
                     EditorViewport(
                         sourceBitmap = uiState.editorSourceBitmap,
                         previewBitmap = uiState.editorPreviewBitmap,
@@ -402,7 +422,7 @@ fun StandaloneEditorContent(
                         hasCopiedSettings = uiState.hasCopiedSettings,
                         onCopySettings = onCopySettings,
                         onPasteSettings = onPasteSettings,
-                        gpuDeltas = uiState.editorGpuDeltas,
+                        gpuDeltas = memoizedGpuDeltas,
                         cropAngle = if (isCropOverlayVisible) uiState.editorCropRegion.angle else 0f,
                         isGesturesEnabled = !isCropOverlayVisible,
                         showLutPill = !isCropOverlayVisible,
@@ -718,8 +738,9 @@ private fun EditorDarkroomTopBar(
                             )
                         ) {
                             if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+                                val thumbImageBitmap = remember(sourceBitmap) { sourceBitmap.asImageBitmap() }
                                 Image(
-                                    bitmap = sourceBitmap.asImageBitmap(),
+                                    bitmap = thumbImageBitmap,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier

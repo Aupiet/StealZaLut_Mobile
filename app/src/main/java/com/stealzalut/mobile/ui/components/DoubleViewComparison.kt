@@ -266,8 +266,9 @@ fun DoubleViewComparison(
                             }
                         }
                 ) {
+                    val baseImageBitmap = remember(activeBaseBitmap) { activeBaseBitmap.asImageBitmap() }
                     Image(
-                        bitmap = activeBaseBitmap.asImageBitmap(),
+                        bitmap = baseImageBitmap,
                         contentDescription = stringResource(R.string.comparison_original_label),
                         modifier = Modifier
                             .fillMaxSize()
@@ -280,8 +281,9 @@ fun DoubleViewComparison(
                         contentScale = ContentScale.Fit
                     )
                     if (leftOverlayBitmap != null && !leftOverlayBitmap.isRecycled) {
+                        val leftImageBitmap = remember(leftOverlayBitmap) { leftOverlayBitmap.asImageBitmap() }
                         Image(
-                            bitmap = leftOverlayBitmap.asImageBitmap(),
+                            bitmap = leftImageBitmap,
                             contentDescription = stringResource(R.string.comparison_original_label),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -622,8 +624,9 @@ private fun GpuBlendedImage(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+            val sourceImageBitmap = remember(sourceBitmap) { sourceBitmap.asImageBitmap() }
             Image(
-                bitmap = sourceBitmap.asImageBitmap(),
+                bitmap = sourceImageBitmap,
                 contentDescription = contentDescription,
                 modifier = Modifier
                     .fillMaxSize()
@@ -637,8 +640,9 @@ private fun GpuBlendedImage(
             )
         }
         if (transferredBitmap != null && !transferredBitmap.isRecycled && transferredBitmap !== sourceBitmap) {
+            val transferredImageBitmap = remember(transferredBitmap) { transferredBitmap.asImageBitmap() }
             Image(
-                bitmap = transferredBitmap.asImageBitmap(),
+                bitmap = transferredImageBitmap,
                 contentDescription = contentDescription,
                 modifier = Modifier
                     .fillMaxSize()

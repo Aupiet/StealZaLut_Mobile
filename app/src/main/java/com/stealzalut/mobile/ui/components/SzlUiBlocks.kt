@@ -1078,8 +1078,9 @@ fun SzlRecentPhotosStrip(
                 ) {
                     val active = thumb
                     if (active != null && !active.isRecycled) {
+                        val imageBitmap = remember(active) { active.asImageBitmap() }
                         Image(
-                            bitmap = active.asImageBitmap(),
+                            bitmap = imageBitmap,
                             contentDescription = photo.displayName,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

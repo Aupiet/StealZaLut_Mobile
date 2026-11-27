@@ -449,8 +449,9 @@ private fun StudioLiveTopBar(
                     ) {
                         val sourceBmp = state.sourceBitmap
                         if (sourceBmp != null && !sourceBmp.isRecycled) {
+                            val sourceImageBitmap = remember(sourceBmp) { sourceBmp.asImageBitmap() }
                             Image(
-                                bitmap = sourceBmp.asImageBitmap(),
+                                bitmap = sourceImageBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -897,8 +898,9 @@ private fun ZonesContent(
         ) {
             val activeMaskBmp = state.zoneMaskBitmap
             if (state.isZoneMaskVisible && activeMaskBmp != null && !activeMaskBmp.isRecycled) {
+                val maskImageBitmap = remember(activeMaskBmp) { activeMaskBmp.asImageBitmap() }
                 Image(
-                    bitmap = activeMaskBmp.asImageBitmap(),
+                    bitmap = maskImageBitmap,
                     contentDescription = stringResource(R.string.zone_inspector_mask_preview),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -1201,8 +1203,9 @@ private fun ExplorerContent(
                                         .background(placeholderColor)
                                 ) {
                                     if (activeThumb != null && !activeThumb.isRecycled) {
+                                        val thumbImageBitmap = remember(activeThumb) { activeThumb.asImageBitmap() }
                                         Image(
-                                            bitmap = activeThumb.asImageBitmap(),
+                                            bitmap = thumbImageBitmap,
                                             contentDescription = item.title,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop

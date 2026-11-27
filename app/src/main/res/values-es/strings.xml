@@ -5,14 +5,11 @@
 
     <!-- Navigation Destinations -->
     <string name="nav_studio">Studio</string>
-    <string name="nav_palettes">Paletas</string>
-    <string name="nav_profile">Perfil</string>
     <string name="nav_settings">Ajustes</string>
     <string name="maintenance_nav">Monitoreo</string>
 
     <!-- Destination Subtitles -->
     <string name="dest_subtitle_studio">Transferencia de Color &amp; 3D LUT</string>
-    <string name="dest_subtitle_palettes">Extracción de Paleta &amp; Ajustes</string>
     <string name="dest_subtitle_profile">Fotos y Temas Guardados</string>
     <string name="dest_subtitle_settings">Parámetros del Motor &amp; Almacenamiento Caché</string>
 
@@ -53,93 +50,17 @@
     <string name="lut_size_65_nodes">262 144 nodos</string>
 
     <!-- Studio Funnel Stepper -->
-    <string name="studio_btn_back">Volver</string>
-    <string name="studio_btn_continue">Continuar</string>
-    <string name="studio_btn_render">Render</string>
-    <string name="studio_btn_finish">Finalizar</string>
 
     <!-- Studio Landing Menu & Exit Dialog (Prototype v2.2) -->
-    <string name="studio_landing_title">Estudio Colorimétrico</string>
-    <string name="studio_landing_subtitle">Transfiere la firma cromática y el ambiente visual de una película o foto de referencia a tu toma.</string>
-    <string name="studio_landing_btn_new">Iniciar transferencia</string>
-    <string name="studio_landing_workflow_title">Las 4 etapas de transferencia</string>
-    <string name="studio_landing_step1_desc">1. Foto de origen</string>
-    <string name="studio_landing_step2_desc">2. Estilo de referencia</string>
-    <string name="studio_landing_step3_desc">3. Ajustes y Zonas</string>
-    <string name="studio_landing_step4_desc">4. Render 3D LUT</string>
     <string name="studio_exit_dialog_title">¿Salir del Estudio?</string>
     <string name="studio_exit_dialog_msg">¿Seguro que quieres salir del Estudio? Se perderán los ajustes actuales.</string>
     <string name="studio_exit_dialog_confirm">Salir</string>
-    <string name="wizard_step_1_title">Estudio Colorimétrico</string>
-    <string name="wizard_step_1_subtitle">Transfiere la firma cromática de una película</string>
-    <string name="wizard_step_1_empty">Suelta tu foto origen A</string>
-    <string name="wizard_step_1_badge">Fuente A</string>
-    <string name="wizard_step_1_change">Cambiar foto de origen</string>
-    <string name="wizard_step_1_ready">Foto de origen lista</string>
-    <string name="wizard_step_1_btn_reset">Reiniciar foto</string>
-    <string name="wizard_step_1_btn_next">Continuar a Referencia (2/5) →</string>
 
-    <string name="wizard_step_2_title">Selección de Referencia</string>
-    <string name="wizard_step_2_subtitle">Elige una paleta de cine extraída o tu propia foto</string>
-    <string name="wizard_step_2_tab_photo_b">Foto de Referencia</string>
-    <string name="wizard_step_2_tab_saved">Paletas de Cine</string>
-    <string name="wizard_step_2_ref_empty">Suelta tu foto de referencia B</string>
     <string name="wizard_step_2_ref_badge">Estilo B</string>
-    <string name="wizard_step_2_change">Cambiar foto de referencia</string>
-    <string name="wizard_step_2_no_saved">Sin presets guardados aún. Sube directamente una foto de referencia B o extrae una paleta.</string>
-    <string name="wizard_step_2_btn_back">Atrás</string>
-    <string name="wizard_step_2_btn_next">Continuar a Parámetros (3/5) →</string>
 
-    <string name="wizard_step_3_title">Ajuste de Transferencia</string>
-    <string name="wizard_step_3_subtitle">Dosificación y preservación de tonos de piel</string>
     <string name="wizard_step_3_method_title">Algoritmo de Transferencia</string>
     <string name="wizard_step_3_intensity_title">Intensidad de Transferencia</string>
-    <string name="wizard_step_3_lut_size_title">Tamaño de Rejilla 3D LUT (.cube)</string>
-    <string name="wizard_step_3_btn_back">Atrás</string>
-    <string name="wizard_step_3_btn_run">Generar Render LUT (4/5) →</string>
-    <string name="wizard_step_3_preview_title">Vista Previa en Vivo (WYSIWYG)</string>
-    <string name="wizard_step_3_computing_badge">Procesando…</string>
-    <string name="studio_tab_algorithm">Algoritmo</string>
-    <string name="studio_tab_grid">Cuadrícula 3D</string>
-    <string name="studio_tab_light">Luz</string>
-    <string name="studio_tab_color">Color</string>
-    <string name="studio_tab_advanced">Avanzado</string>
-    <string name="studio_zones_title">Zonas de color</string>
-    <string name="studio_zones_description">Segmenta ambas imágenes en zonas de color con k-means Oklab determinista para inspeccionar y combinar la paleta.</string>
-    <string name="studio_zones_analyze">Analizar zonas</string>
-    <string name="studio_zones_reanalyze">Analizar de nuevo</string>
     <string name="studio_zones_analyzing">Analizando zonas de color…</string>
-    <string name="studio_step_3_lut_params_title">Parámetros de la LUT</string>
-    <string name="studio_zones_generating_mask">Generando máscara de zona…</string>
-    <string name="param_luma_lock_title">Bloqueo de Luminancia</string>
-    <string name="param_skin_prot_title">Protección de Tonos de Piel</string>
-    <string name="param_neutral_lock_title">Bloqueo de Eje Neutro</string>
-    <string name="param_smooth_title">Suavizado Espacial 3D</string>
-    <string name="param_preserve_vivid_title">Preservar Colores Vivos</string>
-    <string name="studio_quick_chip_subtle">25% Sutil</string>
-    <string name="studio_quick_chip_balanced">50% Equilibrado</string>
-    <string name="studio_quick_chip_punchy">75% Marcado</string>
-    <string name="studio_quick_chip_full">100% Completo</string>
-    <string name="studio_guide_light_title">Control Tonal y Exposición</string>
-    <string name="studio_guide_light_desc">Ajusta la fuerza de transferencia y preserva la luminancia nativa de origen para evitar subexposición.</string>
-    <string name="studio_guide_color_title">Armonía Cromática</string>
-    <string name="studio_guide_color_desc">Preserva tonos de piel naturales y fija blancos/grises neutros. El suavizado 3D elimina el banding.</string>
-    <string name="studio_lut_17_desc">4 913 nodos • Exportación móvil ultraligera (~50 KB) optimizada para redes sociales y vistas rápidas.</string>
-    <string name="studio_lut_33_desc">35 937 nodos • Estándar recomendado de la industria (DaVinci Resolve, Premiere Pro).</string>
-    <string name="studio_lut_64_desc">262 144 nodos • Precisión master de cine. Degradados continuos sin bandas en pantallas HDR.</string>
-
-    <string name="wizard_step_4_title">Generación en Curso</string>
-    <string name="wizard_step_4_subtitle">Cálculo colorimétrico de alta fidelidad de 64 bits</string>
-    <string name="wizard_step_4_stage_1">Paso 1/3: Analizando distribuciones RGB...</string>
-    <string name="wizard_step_4_stage_2">Paso 2/3: Calculando matriz de covarianza &amp; alineación...</string>
-    <string name="wizard_step_4_stage_3">Paso 3/3: Finalizando matriz de transferencia...</string>
-
-    <string name="wizard_step_5_title">Obra Maestra Colorimétrica</string>
-    <string name="wizard_step_5_subtitle">Firma Blade Runner 2049 aplicada</string>
-    <string name="wizard_step_5_btn_save_gallery">Guardar Foto en la Galería</string>
-    <string name="wizard_step_5_btn_back">Modificar ajustes (3/5)</string>
-    <string name="wizard_step_5_btn_save_theme">Guardar Estilo como Preset</string>
-    <string name="wizard_step_5_btn_export_cube">Compartir 3D LUT (.CUBE)</string>
 
     <!-- Intensity Slider -->
     <string name="intensity_decrease_desc">Disminuir intensidad en 5 por ciento</string>
@@ -150,7 +71,6 @@
     <string name="swatch_copy_label">Copiar código hexadecimal</string>
 
     <!-- Comparison View -->
-    <string name="comparison_title">Comparación Interactiva</string>
     <string name="comparison_original_label">ORIGINAL</string>
     <string name="comparison_lut_label">TALONADO</string>
     <string name="comparison_handle_desc">Tirador divisor de cortina</string>
@@ -159,48 +79,25 @@
     <string name="comparison_no_images">Selecciona foto de origen y estilo para ver la comparación.</string>
 
     <!-- Palettes & Presets Screen -->
-    <string name="palettes_header_title">Paletas &amp; Presets</string>
-    <string name="palettes_header_desc">Extrae colores dominantes de cualquier foto y gestiona presets reutilizables.</string>
-    <string name="palettes_picker_title">Extraer desde Imagen</string>
-    <string name="palettes_picker_subtitle">Toca para analizar la paleta de una foto</string>
     <string name="palettes_swatches_title">Colores dominantes</string>
-    <string name="palettes_saved_section_title">Presets Guardados (%1$d)</string>
-    <string name="palettes_no_presets">Sin presets guardados aún.\nExtrae una paleta para enriquecer tu biblioteca.</string>
-    <string name="palettes_btn_export_cube">Compartir 3D LUT (.CUBE)</string>
 
     <!-- Profile & Library Screen -->
     <string name="profile_header_title">Mi Biblioteca &amp; Perfil</string>
-    <string name="profile_tab_photos">Fotos (%1$d)</string>
-    <string name="profile_tab_themes">Temas &amp; Looks (%1$d)</string>
     <string name="profile_no_photos_title">No hay fotos guardadas</string>
     <string name="profile_no_photos_desc">Exporta tus fotos desde el Studio para crear tu galería personal.</string>
     <string name="profile_no_themes_title">No hay temas guardados</string>
     <string name="profile_no_themes_desc">Guarda estilos de color desde el Studio o extrae paletas para reutilizarlos en cualquier momento.</string>
     <string name="profile_btn_delete">Eliminar</string>
-    <string name="profile_btn_export_cube">Compartir .CUBE</string>
 
     <!-- Settings Screen -->
     <string name="settings_header_title">Preferencias de la Aplicación</string>
-    <string name="settings_language_title">Idioma de la Aplicación</string>
     <string name="settings_lang_en">English (Default)</string>
     <string name="settings_lang_fr">Français</string>
     <string name="settings_lang_es">Español</string>
-    <string name="settings_default_method">Algoritmo de Transferencia Predeterminado</string>
-    <string name="settings_default_lut_size">Tamaño de Rejilla 3D LUT Predeterminado</string>
-    <string name="settings_default_lut_size_desc">Resolución volumétrica de la tabla .cube (33³ estándar recomendado)</string>
-    <string name="settings_export_color_space_title">Espacio de Color de Exportación .cube</string>
-    <string name="settings_export_color_space_desc">Espacio RGB destino integrado en los archivos .cube exportados (sRGB recomendado)</string>
     <string name="color_space_srgb">sRGB</string>
     <string name="color_space_display_p3">Display P3</string>
     <string name="color_space_adobe_rgb">Adobe RGB</string>
     <string name="color_space_rec709">Rec.709</string>
-    <string name="settings_proxy_dim">Resolución Proxy de Análisis</string>
-    <string name="settings_export_dim">Resolución de Exportación Directa</string>
-    <string name="settings_export_format">Formato de Exportación de Imagen</string>
-    <string name="settings_export_quality">Calidad JPEG (%1$d%%)</string>
-    <string name="settings_cache_title">Almacenamiento en Caché Temporal</string>
-    <string name="settings_cache_size">Espacio usado: %1$.1f MB</string>
-    <string name="settings_btn_clear_cache">Vaciar Caché Temporal</string>
 
     <!-- Dialogs -->
     <string name="dialog_save_theme_title">Guardar Preset</string>
@@ -218,22 +115,9 @@
 
     <!-- Info & Metrics Screen -->
 
-
-
-
-
-
-
-
-
-
-
-
     <!-- Common UI Labels -->
     <string name="common_save">Guardar</string>
     <string name="common_cancel">Cancelar</string>
-    <string name="common_back">Atrás</string>
-    <string name="common_ok">Aceptar</string>
     <string name="share_cube_title">Compartir LUT (.cube)</string>
     <string name="common_delete">Eliminar</string>
 
@@ -245,14 +129,10 @@
     <string name="nav_editor">Editor</string>
     <string name="dest_subtitle_editor">Estudio Fotográfico Dedicado &amp; Presets</string>
     <string name="editor_title">Estudio Fotográfico</string>
-    <string name="editor_change_image">Cambiar foto</string>
     <string name="editor_import_cube">Importar .CUBE</string>
-    <string name="editor_save_preset">Guardar Preset</string>
-    <string name="editor_export_hd">Exportar Foto HD</string>
     <string name="editor_export_cube">Compartir 3D LUT (.CUBE)</string>
     <string name="editor_hold_compare">Mantener para comparar</string>
     <string name="editor_no_presets">No hay presets guardados. Crea uno o importa un archivo .CUBE.</string>
-    <string name="editor_no_lut_badge">Sin LUT base</string>
 
     <!-- Stage 2 Sliders -->
 
@@ -270,12 +150,6 @@
     <string name="theme_daylight">Daylight Claro</string>
     <string name="theme_system_default">Predeterminado del sistema</string>
     <string name="theme_material_you">Colores dinámicos (Material You)</string>
-    <string name="settings_developer_mode_title">Modo Desarrollador</string>
-    <string name="settings_developer_mode_desc">Mostrar tiempos de ejecución internos de Chaquopy</string>
-    <string name="settings_developer_diagnostics_title">Diagnósticos locales recientes</string>
-    <string name="settings_developer_diagnostics_empty">No se registraron eventos de diagnóstico en esta sesión.</string>
-    <string name="settings_developer_diagnostics_entry">%1$s · %2$s</string>
-    <string name="maintenance_open">Mantenimiento y supervisión</string>
     <string name="maintenance_title">Mantenimiento y diagnósticos</string>
     <string name="maintenance_subtitle">Estado del dispositivo, informes de fallos y registros locales</string>
     <string name="maintenance_privacy_note">Los archivos de diagnóstico permanecen en este dispositivo salvo que decidas compartirlos.</string>
@@ -294,8 +168,6 @@
     <string name="maintenance_device">Dispositivo</string>
     <string name="maintenance_android">Android</string>
     <string name="maintenance_python">Entorno Python</string>
-    <string name="maintenance_python_ready">Iniciado</string>
-    <string name="maintenance_python_not_started">Sin iniciar</string>
     <string name="maintenance_java_heap">Heap Java (usado / máximo)</string>
     <string name="maintenance_native_heap">Heap nativo asignado</string>
     <string name="maintenance_available_memory">Memoria disponible del dispositivo</string>
@@ -317,7 +189,6 @@
     <string name="maintenance_delete_failed">No se pudo eliminar el archivo.</string>
     <string name="maintenance_delete_title">¿Eliminar archivo de diagnóstico?</string>
     <string name="maintenance_delete_message">¿Eliminar %1$s de este dispositivo?</string>
-    <string name="settings_max_export_native">Original (Resolución Completa)</string>
 
     <!-- Editor y Elementos UI -->
     <string name="editor_section_base_lut">Tabla 3D LUT base (.CUBE)</string>
@@ -326,10 +197,7 @@
     <string name="editor_btn_apply">Aplicar</string>
     <string name="editor_btn_delete">Eliminar</string>
     <string name="editor_btn_remove_lut">Quitar LUT</string>
-    <string name="editor_btn_reset_all">Restablecer todo</string>
-    <string name="msg_edits_reset">Se restablecieron todos los ajustes</string>
     <string name="editor_compare_original_badge">ORIGINAL (Antes)</string>
-    <string name="editor_actions_menu">Acciones</string>
     <string name="common_undo">Deshacer</string>
     <string name="common_redo">Rehacer</string>
     <string name="preset_default_name_format">Estilo %1$s</string>
@@ -376,22 +244,8 @@
     <string name="err_mediastore">Error de MediaStore: %1$s</string>
 
     <!-- Diálogo de Detalles y Etiquetas Diversas -->
-    <string name="detail_title">Detalles de la Imagen</string>
-    <string name="detail_close">Cerrar</string>
-    <string name="detail_info_title">Información de la imagen</string>
-    <string name="detail_resolution_label">Resolución:</string>
-    <string name="detail_high_res">Alta Resolución</string>
-    <string name="detail_date_label">Fecha de etalonaje:</string>
-    <string name="detail_file_size_label">Tamaño del archivo:</string>
-    <string name="detail_unknown">Desconocido</string>
-    <string name="detail_preset_used">Ajuste utilizado: %1$s</string>
-    <string name="detail_default_look">Look StealZaLUT</string>
-    <string name="detail_algorithm">Algoritmo: %1$s • Intensidad: %2$d%%</string>
-    <string name="detail_swatches_title">Paleta de colores (Toca para copiar el código hex):</string>
     <string name="detail_btn_share">Compartir</string>
-    <string name="detail_btn_delete">Eliminar</string>
     <string name="profile_default_look_name">Look</string>
-    <string name="palettes_mire_content_desc">Carta de calibración de color</string>
     <string name="msg_preset_duplicated">Preset duplicado</string>
     <string name="msg_preset_renamed">Preset renombrado</string>
     <string name="dialog_duplicate_title">Duplicar preset</string>
@@ -401,24 +255,11 @@
     <string name="editor_btn_export_preset">Exportar preset</string>
     <string name="msg_preset_imported">¡Preset « %1$s » importado con éxito!</string>
     <string name="err_preset_import_failed">Error al importar el preset: archivo no válido o dañado.</string>
-    <string name="btn_edit_in_editor">Retocar en el editor</string>
-    <string name="dialog_finish_studio_title">Finalizar sesión</string>
-    <string name="dialog_finish_studio_msg">¿Seguro que desea finalizar? Se perderán los cambios no guardados.</string>
-    <string name="dialog_finish_confirm">Finalizar</string>
 
     <!-- Herramientas de Barra Superior -->
 
     <!-- 10 Paneles de Revelado Lightroom Classic -->
     <string name="section_histogram">Histograma</string>
-    <string name="section_basic">Básico</string>
-    <string name="section_tone_curve">Curva de tonos</string>
-    <string name="section_color_mixer">Mezclador de color</string>
-    <string name="section_color_grading">Gradación de color</string>
-    <string name="section_detail">Detalle</string>
-    <string name="section_lens_corrections">Correcciones de lente</string>
-    <string name="section_transform">Transformar</string>
-    <string name="section_effects">Efectos</string>
-    <string name="section_calibration">Calibración</string>
 
     <!-- Panel Básico -->
     <string name="slider_temp">Temp</string>
@@ -518,9 +359,6 @@
     <string name="group_blue_primary">Primario azul</string>
 
     <!-- Accesibilidad y Acciones -->
-    <string name="desc_toggle_section">Activar o desactivar sección</string>
-    <string name="desc_expand_section">Desplegar sección</string>
-    <string name="desc_collapse_section">Plegar sección</string>
     <string name="btn_reset_section">Restablecer</string>
 
     <!-- Herramientas Locales y Geométricas -->
@@ -533,21 +371,10 @@
     <string name="crop_9_16">9:16</string>
     <string name="crop_5_4">5:4</string>
     <string name="crop_portrait">4:5</string>
-    <string name="crop_widescreen">16:9</string>
     <string name="crop_reset">Restablecer</string>
     <string name="crop_rotate_90">Rotar 90°</string>
     <string name="crop_apply">Validar</string>
     <string name="crop_cancel">Cancelar</string>
-    <string name="crop_zoom_title">Zoom de selección</string>
-    <string name="crop_pan_title">Mover selección</string>
-    <string name="crop_center">Centrar</string>
-    <string name="crop_pan_up">Arriba</string>
-    <string name="crop_pan_down">Abajo</string>
-    <string name="crop_pan_left">Izquierda</string>
-    <string name="crop_pan_right">Derecha</string>
-    <string name="crop_zoom_in">Acercar</string>
-    <string name="crop_zoom_out">Alejar</string>
-    <string name="crop_reset_zoom">1x</string>
 
     <!-- Professional Studio & Editor Tokens -->
     <string name="palette_shot_cinema">Muestrario de Cine</string>
@@ -556,8 +383,6 @@
     <string name="tone_curve_zone_darks">Oscuros</string>
     <string name="tone_curve_zone_lights">Claros</string>
     <string name="tone_curve_zone_highlights">Altas Luces</string>
-    <string name="profile_spectrum_title">Espectro y Calibración de Color</string>
-    <string name="editor_collapse_panel">Contraer herramientas</string>
     <string name="tone_curve_mode_curve">Curva</string>
     <string name="tone_curve_mode_zones">Zonas</string>
     <string name="tone_curve_coordinates">Entrada: %1$d | Salida: %2$d</string>
@@ -567,15 +392,11 @@
     <string name="editor_btn_leave">Volver al Studio</string>
     <string name="editor_btn_close_image">Cerrar foto</string>
     <string name="editor_enlarged_histogram_title">Histograma RGB Detallado</string>
-    <string name="menu_auto_edit_ai">Auto-Edición (IA)</string>
-    <string name="menu_presets_luts">Presets y LUTs</string>
 
     <!-- Crop & Straighten (FE-005) -->
     <string name="crop_straighten_title">Enderezar horizonte</string>
-    <string name="unit_degrees">°</string>
 
     <!-- Export Dialog (FE-013) -->
-    <string name="export_dialog_subtitle">Renderizado maestro de alta resolución sin pérdidas</string>
     <string name="export_dialog_title">Exportar foto</string>
     <string name="export_dialog_format">Formato de archivo</string>
     <string name="export_dialog_format_jpeg">JPEG (Optimizado)</string>
@@ -587,41 +408,13 @@
     <string name="export_dialog_progress">Exportación por teselas en curso…</string>
 
     <!-- Clipping Indicators (FE-017) -->
-    <string name="editor_empty_headline">Sublima tus Fotografías</string>
-    <string name="editor_empty_subtitle">Revela tus archivos RAW o JPEG con la potencia de la emulación analógica.</string>
-    <string name="editor_empty_btn">Elegir una foto</string>
-    <string name="editor_compare">Comparar</string>
-    <string name="tool_label_crop">Recortar</string>
-    <string name="tool_label_basic">Base</string>
-    <string name="tool_label_curves">Curvas</string>
-    <string name="tool_label_hsl">TSL</string>
-    <string name="tool_label_3way">3-Way</string>
-    <string name="tool_label_detail">Detalle</string>
-    <string name="tool_label_effects">Efectos</string>
-    <string name="tool_label_calibration">Calib.</string>
-    <string name="tool_label_geometry">Geometría</string>
-    <string name="tool_label_optics">Óptica</string>
-    <string name="group_light">Luz</string>
-    <string name="group_tone">Tonos</string>
-    <string name="group_color">Color</string>
-    <string name="group_texture">Textura</string>
-    <string name="hint_double_tap_reset">Doble toque en un deslizador para reiniciar a 0</string>
-    <string name="wizard_step_4_title_stage">Interpolación Tetraédrica LUT 33x33x33</string>
-    <string name="profile_title">Galería Creativa</string>
-    <string name="profile_subtitle">Fotos guardadas y ajustes preestablecidos LUT 3D</string>
-    <string name="settings_title">Preferencias y Temas</string>
-    <string name="settings_subtitle">Personalización del sistema de diseño modular</string>
-    <string name="settings_theme_header">Tema de la aplicación</string>
-    <string name="settings_icons_header">Conjunto de iconos</string>
     <string name="err_no_sharing_app">No se encontró ninguna aplicación para compartir el archivo 3D LUT.</string>
     <string name="err_share_failed">Error al compartir la 3D LUT: %1$s</string>
     <!-- Projects (F7) -->
-    <string name="projects_header_title">Proyectos en curso</string>
     <string name="project_action_rename">Renombrar</string>
     <string name="project_action_duplicate">Duplicar</string>
     <string name="project_action_delete">Eliminar</string>
     <string name="project_rename_dialog_title">Renombrar proyecto</string>
-    <string name="project_new_edition">Nueva edición</string>
     <string name="project_no_projects">Aún no hay proyectos guardados</string>
     <string name="project_delete_confirm">¿Eliminar este proyecto?</string>
 
@@ -638,11 +431,7 @@
     <string name="guide_section_explanation">Por qué y cómo usarlo</string>
     <string name="guide_section_parameters">Parámetros clave</string>
     <string name="guide_section_interactive_demo">Demostración interactiva</string>
-    <string name="guide_demo_before">ANTES</string>
-    <string name="guide_demo_after">DESPUÉS</string>
     <string name="guide_back">Volver a las herramientas</string>
-    <string name="settings_guide_card_title">Guía de funciones</string>
-    <string name="settings_guide_card_subtitle">Explora las 12 herramientas pro: curvas, color grading, recorte, LUTs...</string>
 
     <string name="guide_crop_title">Recorte y Enderezado</string>
     <string name="guide_crop_desc">Encuadre espacial normalizado y alineación del horizonte</string>
@@ -743,14 +532,9 @@
     <!-- Guide Sample Images and Demo Controls -->
     <string name="guide_reference_title">Foto de referencia (Estilo objetivo)</string>
     <string name="guide_reference_desc">Esta foto proporcionó la paleta cromática (cielo violeta intenso, iluminación nocturna contrastada) transferida a la imagen de partida.</string>
-    <string name="guide_demo_toggle_photo">Foto real</string>
-    <string name="guide_demo_toggle_schematic">Diagrama técnico</string>
-    <string name="guide_sample_depart_label">Foto de inicio</string>
-    <string name="guide_sample_graded_label">Foto talonada</string>
     <string name="guide_sample_reference_label">Foto de referencia</string>
 
     <!-- RAW & DNG Import -->
-    <string name="btn_open_raw_dng">Abrir RAW / DNG</string>
 
     <!-- Guide 3D LUT Creation Features -->
     <string name="guide_algorithms_title">Algoritmos de Transferencia 3D</string>
@@ -800,39 +584,22 @@
     <string name="zone_reset_correspondences">Restablecer (Auto)</string>
     <string name="zone_inspector_select_zone">Seleccionar una zona</string>
     <string name="zone_inspector_mask_preview">Máscara de Zona</string>
-    <string name="zone_mask_mode_color">Cambiar a Color (Aislamiento)</string>
-    <string name="zone_mask_mode_bw">Cambiar a B&amp;N</string>
-    <string name="zone_mask_active_label">Mostrando máscara de zona en la imagen</string>
-    <string name="zone_mask_toggle_btn">Mostrar/ocultar máscara</string>
     <string name="studio_session_saved">Sesión de Studio guardada</string>
     <string name="studio_session_restored">Sesión de Studio restaurada</string>
-    <string name="studio_menu_save_session">Guardar sesión</string>
-    <string name="studio_menu_restore_session">Restaurar sesión</string>
-    <string name="studio_menu_reset">Restablecer parámetros</string>
-    <string name="zone_inspector_zone_title">Zona — %1$d%% de píxeles</string>
-    <string name="zone_inspector_strength">Intensidad de transferencia: %1$d%%</string>
     <string name="zone_inspector_hint">Toca una tarjeta de zona para inspeccionarla.</string>
-    <string name="zone_link_origin_auto">Vínculo definido automáticamente</string>
-    <string name="zone_link_origin_user">Vínculo definido por el usuario</string>
-    <string name="zone_link_origin_ai">Vínculo definido por la IA</string>
-    <string name="zone_link_overridden">Reemplazado manualmente</string>
     <string name="zone_slider_strength_title">Fuerza de transferencia</string>
     <string name="zone_slider_chroma_title">Color y Croma</string>
     <string name="zone_slider_luma_title">Luminancia objetivo</string>
 
     <!-- Studio Live, Auto-LUT, Explorador de Colores, Matriz 2x2 y Comparador A/B -->
     <string name="studio_live_title">Studio</string>
-    <string name="studio_live_open_pill">Studio Live</string>
     <string name="studio_live_mode_orig">Orig</string>
     <string name="studio_live_mode_ab">A/B</string>
     <string name="studio_live_mode_matrix">2×2</string>
-    <string name="studio_live_auto_btn">Auto</string>
     <string name="studio_live_swap_btn">Swap</string>
     <string name="studio_live_sync_zoom_badge">%1$.1f× Sincro</string>
     <string name="studio_live_tab_looks">Looks</string>
     <string name="studio_live_tab_explorer">Explorar</string>
-    <string name="studio_live_tab_auto">Auto</string>
-    <string name="studio_live_tab_sliders">Ajustes</string>
 
     <string name="studio_live_badge_before">ANTES</string>
     <string name="studio_live_badge_after">DESPUÉS</string>
@@ -841,7 +608,6 @@
 
     <string name="studio_live_profile_subtle">Sutil</string>
     <string name="studio_live_profile_balanced">Auto</string>
-    <string name="studio_live_profile_balanced_active">Auto</string>
     <string name="studio_live_profile_cinema">Fuerte</string>
     <string name="studio_live_method_look_short">Look</string>
     <string name="studio_live_slider_intensity">Intensidad</string>
@@ -851,7 +617,6 @@
     <string name="studio_live_slider_preserve_vivid">Vivos</string>
     <string name="studio_live_slider_smooth_3d">Suavizado</string>
 
-    <string name="studio_live_filmstrip_add_ref">Foto B</string>
     <string name="studio_live_filmstrip_slot_a_prefix">A: %1$s</string>
     <string name="studio_live_filmstrip_slot_b_prefix">B: %1$s</string>
     <string name="studio_live_filmstrip_active_pct">%1$s %2$d%%</string>
@@ -862,38 +627,12 @@
     <string name="studio_live_ab_hint">Toca una LUT para probarla en el Slot B</string>
 
     <string name="explorer_title">Explorar</string>
-    <string name="explorer_unsplash_free_badge">Unsplash • 0 €</string>
-    <string name="explorer_local_index_badge">Índice local</string>
-    <string name="explorer_local_analysis_ms">Análisis local Foto A (%1$d ms)</string>
-    <string name="explorer_harmony_same">Misma paleta</string>
-    <string name="explorer_harmony_complementary">Complementaria +180°</string>
-    <string name="explorer_harmony_split">Split ±150°</string>
     <string name="explorer_search_hint">Buscar…</string>
-    <string name="explorer_color_param_badge">color=%1$s</string>
-    <string name="explorer_match_badge">%1$d%%</string>
-    <string name="explorer_attribution_format">Foto por @%1$s • Unsplash</string>
-    <string name="explorer_ram_note">LUT extraída en RAM (512px) • 0 imágenes guardadas</string>
-    <string name="explorer_offline_title">Sin conexión o sin clave Unsplash</string>
-    <string name="explorer_offline_desc">Buscando en tu índice local OKLCH.</string>
-    <string name="explorer_empty_title">Sin resultados</string>
-    <string name="explorer_empty_desc">Guarda presets o activa Unsplash para explorar.</string>
     <string name="explorer_cta_explore_unsplash">Explorar Unsplash</string>
-    <string name="explorer_pick_device_photo">Elegir foto del dispositivo</string>
-
-    <string name="explorer_light_night">Noche</string>
-    <string name="explorer_light_day">Día</string>
-    <string name="explorer_light_mid">Equilibrado</string>
-    <string name="explorer_temp_cool">Frío (%1$d°)</string>
-    <string name="explorer_temp_warm">Cálido (%1$d°)</string>
-    <string name="explorer_temp_mono">Monocromo</string>
-    <string name="explorer_contrast_high">Alto contraste</string>
-    <string name="explorer_contrast_soft">Contraste suave</string>
-    <string name="explorer_fingerprint_format">%1$s • %2$s • %3$s</string>
 
     <string name="matrix_mode_4_algos">Comparar 4 Algos</string>
     <string name="matrix_mode_4_luts">Comparar 4 LUTs</string>
     <string name="matrix_total_ms">%1$d ms total</string>
-    <string name="matrix_tile_ms">%1$d ms</string>
     <string name="matrix_selected_label">Seleccionado: %1$s</string>
     <string name="matrix_btn_compare_ab">Comparar en A/B</string>
     <string name="matrix_btn_keep_render">Conservar este look</string>
@@ -901,11 +640,6 @@
     <string name="studio_live_export_btn">Exportar</string>
     <string name="studio_live_pick_photo_b">Foto local</string>
     <string name="studio_live_saved_presets_label">Presets guardados</string>
-    <string name="studio_live_lut_size_label">Malla 3D LUT</string>
-    <string name="studio_live_method_label">Algoritmo</string>
-    <string name="studio_live_reset_sliders">Reset</string>
-    <string name="studio_live_result_title">Resultado Studio</string>
-    <string name="studio_live_back_desc">Volver</string>
 
     <!-- V2 LOD Progresivo, Indicadores de Carga y Explorador Intuitivo -->
     <string name="studio_live_badge_hd_ms">HD • %1$.1f ms</string>
@@ -916,13 +650,8 @@
     <string name="studio_live_lod_tier_2k_active">2K…</string>
     <string name="studio_live_toast_extracting_lut">Calculando LUT 33³…</string>
     <string name="studio_live_toast_auto_calibrating">Calibrando Auto-LUT…</string>
-    <string name="studio_live_lod_hint">Arrastre: 384px • Fin: 2K HD</string>
 
-    <string name="explorer_search_btn">Buscar</string>
     <string name="explorer_clear_search_desc">Borrar búsqueda</string>
-    <string name="explorer_harmony_photo_a">Foto A</string>
-    <string name="explorer_harmony_comp_short">Complem. +180°</string>
-    <string name="explorer_harmony_all">Todas</string>
     <string name="explorer_swatch_all">Todo</string>
     <string name="explorer_chip_night">Noche</string>
     <string name="explorer_chip_cinema">Cine</string>
@@ -934,24 +663,16 @@
     <string name="explorer_orient_portrait">Vertical</string>
     <string name="explorer_orient_landscape">Horizontal</string>
     <string name="explorer_orient_squarish">Cuadrado</string>
-    <string name="explorer_badge_cache_quota">Caché • %1$d/%2$d req</string>
-    <string name="explorer_badge_cache_active">Caché activo</string>
-    <string name="explorer_badge_quota_only">%1$d/%2$d req</string>
-    <string name="explorer_badge_offline_local">Sin conexión</string>
-    <string name="explorer_match_cache_badge">%1$d%%</string>
     <string name="explorer_loading_skeleton">Cargando…</string>
 
     <!-- V3 Caché Render, GPU Alpha 120 FPS, Ajustes y Hoja de Exportación -->
     <string name="studio_live_tab_settings">Ajustes</string>
     <string name="studio_live_cache_hd_badge">Caché HD • 0 ms (%1$d/%2$d MB)</string>
     <string name="studio_live_gpu_fps_badge">GPU 120 FPS</string>
-    <string name="studio_live_settings_title">Ajustes</string>
     <string name="studio_live_slider_intensity_gpu">Intensidad</string>
     <string name="studio_live_slider_skin_lod">Piel</string>
-    <string name="studio_live_export_color_space_label">Espacio color</string>
 
     <string name="studio_export_sheet_title">Exportar</string>
-    <string name="studio_export_close_desc">Cerrar panel de exportación</string>
     <string name="studio_export_res_1080p">1080p</string>
     <string name="studio_export_res_4k">4K UHD</string>
     <string name="studio_export_res_native">Nativo</string>
@@ -966,7 +687,6 @@
     <string name="studio_export_btn_save_preset">Guardar Preset</string>
     <string name="studio_export_btn_change_photo">Cambiar foto</string>
     <string name="studio_export_summary_format">%1$s • %2$d%% • %3$s • HD</string>
-    <string name="studio_export_lut_grid_space_badge">%1$d³ • %2$s</string>
     <string name="studio_lut_grid_cube_short">%1$d³</string>
 
     <string name="explorer_photo_by_prefix">Foto por </string>
@@ -974,15 +694,6 @@
     <string name="explorer_unsplash_brand">Unsplash</string>
 
     <!-- Catálogo de Referencias (Local / Cloudflare R2 / Híbrido) -->
-    <string name="explorer_source_catalog">Catálogo</string>
-    <string name="explorer_source_unsplash">Unsplash</string>
-    <string name="explorer_badge_catalog_local">Catálogo local (%1$d)</string>
-    <string name="explorer_badge_catalog_r2">Cloud R2 (%1$d)</string>
-    <string name="explorer_recommended_title">Recomendados para esta foto</string>
-    <string name="explorer_catalog_empty_title">Sin coincidencias</string>
-    <string name="explorer_catalog_empty_desc">Ninguna referencia coincide con estos filtros de color o luz.</string>
-    <string name="explorer_catalog_reset_filters">Restablecer filtros</string>
-    <string name="explorer_catalog_ram_note">Catálogo WebP Local / R2: 0 cuota API, LUT calculada en RAM</string>
     <string name="explorer_lighting_night">Noche</string>
     <string name="explorer_lighting_golden">Hora dorada</string>
     <string name="explorer_lighting_daylight">Luz día</string>
@@ -994,23 +705,15 @@
     <string name="studio_live_photo_switcher_btn">Foto</string>
     <string name="studio_live_filmstrip_add_explorer">+ Explorar</string>
     <string name="studio_live_remove_item_desc">Quitar este look</string>
-    <string name="studio_live_auto_label">Auto</string>
-    <string name="studio_live_cache_method_badge">Caché HD • 0 ms | %1$s</string>
-    <string name="studio_zones_missing_reference">Aplica un look desde Looks o Explorador para analizar y reasignar las zonas.</string>
-    <string name="studio_zones_mask_mode_btn">Máscara: %1$s</string>
     <string name="studio_zones_explore_cta">Abrir Explorador</string>
 
     <string name="explorer_btn_image_to_preset">+ Preset</string>
-    <string name="explorer_sort_match_badge">Match %</string>
     <string name="explorer_mix_all">Todo</string>
     <string name="explorer_mix_catalog">Local</string>
     <string name="explorer_mix_unsplash">Unsplash</string>
-    <string name="explorer_card_match_source">%1$d%%</string>
     <string name="explorer_source_tag_local">Local</string>
     <string name="explorer_source_tag_r2">R2</string>
     <string name="explorer_source_tag_unsplash">Unsplash</string>
-    <string name="explorer_card_long_press_hint">Info</string>
-    <string name="explorer_fallback_banner">Mejores matchs locales</string>
 
     <string name="ref_info_sheet_title">Info de Referencia</string>
     <string name="ref_info_match_badge">%1$d%%</string>
@@ -1024,7 +727,6 @@
     <string name="ref_info_btn_remove">Quitar</string>
     <string name="ref_info_btn_apply">Aplicar</string>
 
-    <string name="matrix_header_title">Matriz 2x2</string>
     <string name="matrix_mode_custom">Libre</string>
     <string name="matrix_tile_slot_title">#%1$d %2$s • %3$s</string>
     <string name="matrix_tile_override_summary">Int %1$d%% • Piel %2$d%%</string>
@@ -1070,7 +772,6 @@
     <string name="studio_zones_name_2">Medios</string>
     <string name="studio_zones_name_3">Altas luces</string>
     <string name="studio_zones_name_4">Blancos</string>
-    <string name="studio_live_viewport_hd_method">HD 2K | %1$s</string>
 
     <!-- Inicio Studio V6 -->
     <string name="studio_landing_brand_subtitle">Studio 3D LUT</string>
@@ -1082,7 +783,6 @@
     <string name="studio_landing_recent_count">%1$d en caché</string>
     <string name="studio_landing_my_presets">Mis Presets</string>
     <string name="studio_landing_see_all">Ver todo</string>
-    <string name="studio_landing_preset_meta">%1$d³ • %2$s</string>
 
     <!-- V7/V9 Caché, Biblioteca, Carrusel y Ajustes Modulares -->
     <string name="recent_photos_btn_clear">Vaciar</string>
@@ -1200,4 +900,7 @@
     <string name="editor_hsl_lum_color">Luminancia (%1$s)</string>
     <string name="crop_flip_horizontal">Espejo H</string>
     <string name="editor_zoom_badge_desc">Restablecer zoom</string>
+    <string name="zone_mask_mode_bw">Máscara B&amp;N</string>
+    <string name="zone_mask_mode_color">Máscara Color</string>
+    <string name="zone_analyzed_fallback">%1$s · Tono y luminancia analizados</string>
 </resources>

@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -100,11 +99,13 @@ fun SzlBipolarSlider(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = AppDimens.SliderResetButtonSize)
                 .combinedClickable(
                     onClick = {},
                     onDoubleClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onValueChange(defaultValue)
+                        onValueChangeFinished?.invoke()
                     }
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -184,9 +185,7 @@ fun SzlBipolarSlider(
                             AppDimens.BorderThin,
                             MaterialTheme.colorScheme.outlineVariant
                         ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(AppDimens.SliderResetButtonSize)
+                        modifier = Modifier.size(AppDimens.SliderResetButtonSize)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -201,7 +200,7 @@ fun SzlBipolarSlider(
             }
         }
 
-        val trackInactiveColor = MaterialTheme.colorScheme.surfaceVariant
+        val trackInactiveColor = MaterialTheme.szlColors.sliderInactive
         val trackActiveColor = MaterialTheme.colorScheme.primary
         val centerMarkerColor = MaterialTheme.szlColors.sliderThumb
         val tickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
@@ -223,7 +222,7 @@ fun SzlBipolarSlider(
             interactionSource = interactionSource,
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
+                .height(AppDimens.ViewportButtonSize)
                 .semantics { contentDescription = sliderDesc },
             thumb = {
                 Box(

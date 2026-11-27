@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +48,7 @@ import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.ui.theme.fonts
 import com.stealzalut.mobile.ui.theme.icons
+import com.stealzalut.mobile.ui.theme.szlColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -85,6 +85,7 @@ fun SzlSlider(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = AppDimens.SliderResetButtonSize)
                 .combinedClickable(
                     onClick = {},
                     onDoubleClick = {
@@ -169,9 +170,7 @@ fun SzlSlider(
                             AppDimens.BorderThin,
                             MaterialTheme.colorScheme.outlineVariant
                         ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(AppDimens.SliderResetButtonSize)
+                        modifier = Modifier.size(AppDimens.SliderResetButtonSize)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -228,7 +227,7 @@ fun SzlSlider(
                 }
             }
 
-            val trackInactiveColor = MaterialTheme.colorScheme.surfaceVariant
+            val trackInactiveColor = MaterialTheme.szlColors.sliderInactive
             val trackActiveColor = MaterialTheme.colorScheme.primary
 
             val thumbSurfaceColor = MaterialTheme.colorScheme.surface
@@ -246,7 +245,7 @@ fun SzlSlider(
                 valueRange = min..max,
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
+                    .height(AppDimens.ViewportButtonSize)
                     .semantics { contentDescription = sliderDesc },
                 thumb = {
                     Box(

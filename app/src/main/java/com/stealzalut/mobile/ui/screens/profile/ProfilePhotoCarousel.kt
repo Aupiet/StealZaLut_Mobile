@@ -291,7 +291,7 @@ fun ProfilePhotoCarouselContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = monoFont,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)

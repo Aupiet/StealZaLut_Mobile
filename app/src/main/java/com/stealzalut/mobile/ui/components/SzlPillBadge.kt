@@ -55,7 +55,7 @@ fun SzlPillBadge(
     val contentColor = when (style) {
         SzlPillStyle.ACTIVE_PRIMARY -> MaterialTheme.colorScheme.onPrimary
         SzlPillStyle.INACTIVE -> MaterialTheme.colorScheme.onSurfaceVariant
-        SzlPillStyle.PRIMARY_CONTAINER -> MaterialTheme.colorScheme.primary
+        SzlPillStyle.PRIMARY_CONTAINER -> MaterialTheme.colorScheme.onPrimaryContainer
         SzlPillStyle.SLOT_A_CYAN -> MaterialTheme.szlColors.slotAAccent
         SzlPillStyle.SUCCESS_OUTLINE -> MaterialTheme.szlColors.success
     }
@@ -69,7 +69,10 @@ fun SzlPillBadge(
 
     val shape = RoundedCornerShape(AppDimens.CornerRadiusPill)
     val baseModifier = if (enforceMinTouchTarget) {
-        modifier.defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
+        modifier.defaultMinSize(
+            minWidth = AppDimens.MinInteractiveTarget,
+            minHeight = AppDimens.MinInteractiveTarget
+        )
     } else {
         modifier
     }

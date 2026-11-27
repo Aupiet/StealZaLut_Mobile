@@ -177,7 +177,7 @@ object LutThemeGenerator {
         var accent = boostAccent(accentRaw)
         var accentArgb = rgbToArgbLong(accent[0], accent[1], accent[2])
         var tries = 0
-        while (contrastRatio(accentArgb, surfaceArgb) < 3.6 && tries < 10) {
+        while (contrastRatio(accentArgb, surfaceArgb) < 4.6 && tries < 18) {
             accent = floatArrayOf(
                 accent[0] + (1f - accent[0]) * 0.14f,
                 accent[1] + (1f - accent[1]) * 0.14f,

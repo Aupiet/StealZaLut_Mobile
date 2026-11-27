@@ -93,6 +93,9 @@ class StealZaLutViewModel(
     private val _uiState = MutableStateFlow(StealZaLutUiState())
     val uiState: StateFlow<StealZaLutUiState> = _uiState.asStateFlow()
 
+    private val _recentPhotos = MutableStateFlow<List<RecentSourcePhoto>>(emptyList())
+    val recentPhotos: StateFlow<List<RecentSourcePhoto>> = _recentPhotos.asStateFlow()
+
     // --- Domain Delegates ---
     private val studioFlowDelegate = StudioFlowDelegate(_uiState)
 
@@ -152,6 +155,7 @@ class StealZaLutViewModel(
         loadSavedImages()
         loadEditingPresets()
         refreshCacheSize()
+        refreshRecentPhotos()
 
         // FE-015: Restore session from SavedStateHandle
         val savedDestName = savedStateHandle.get<String>(KEY_SESSION_DESTINATION)
@@ -193,7 +197,10 @@ class StealZaLutViewModel(
     fun navigateTo(destination: AppDestination) {
         studioFlowDelegate.navigateTo(destination)
         when (destination) {
-            AppDestination.EDITOR -> loadEditingPresets()
+            AppDestination.EDITOR -> {
+                loadEditingPresets()
+                refreshRecentPhotos()
+            }
             AppDestination.PROFILE -> {
                 loadSavedPresets()
                 loadSavedImages()
@@ -607,32 +614,46 @@ class StealZaLutViewModel(
         _uiState.update { it.copy(currentLanguageTag = languageTag) }
     }
 
+    fun refreshRecentPhotos() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _recentPhotos.value = recentSourcePhotosStore.listRecent()
+        }
+    }
+
     fun listRecentSourcePhotos(): List<RecentSourcePhoto> = recentSourcePhotosStore.listRecent()
 
     fun loadRecentThumbnail(photo: RecentSourcePhoto): Bitmap? = recentSourcePhotosStore.loadThumbnail(photo)
 
     fun openRecentPhotoInStudio(photo: RecentSourcePhoto) {
-        recentSourcePhotosStore.touchExisting(photo.id)
-        val uri = photo.cachedSourcePath
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-            ?.let(Uri::fromFile)
-            ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
-            ?: return
-        setSourceImage(uri)
-        navigateTo(AppDestination.STUDIO)
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                recentSourcePhotosStore.touchExisting(photo.id)
+                _recentPhotos.value = recentSourcePhotosStore.listRecent()
+                photo.cachedSourcePath
+                    ?.let(::File)
+                    ?.takeIf { it.isFile }
+                    ?.let(Uri::fromFile)
+                    ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
+            } ?: return@launch
+            setSourceImage(uri)
+            navigateTo(AppDestination.STUDIO)
+        }
     }
 
     fun openRecentPhotoInEditor(photo: RecentSourcePhoto) {
-        recentSourcePhotosStore.touchExisting(photo.id)
-        val uri = photo.cachedSourcePath
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-            ?.let(Uri::fromFile)
-            ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
-            ?: return
-        setEditorSourceImage(uri)
-        navigateTo(AppDestination.EDITOR)
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                recentSourcePhotosStore.touchExisting(photo.id)
+                _recentPhotos.value = recentSourcePhotosStore.listRecent()
+                photo.cachedSourcePath
+                    ?.let(::File)
+                    ?.takeIf { it.isFile }
+                    ?.let(Uri::fromFile)
+                    ?: photo.sourceUriString.takeIf(String::isNotBlank)?.let(Uri::parse)
+            } ?: return@launch
+            setEditorSourceImage(uri)
+            navigateTo(AppDestination.EDITOR)
+        }
     }
 
     fun reEditActiveLutInStudio() {
@@ -673,14 +694,20 @@ class StealZaLutViewModel(
 
     fun removeRecentPhoto(id: String) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { recentSourcePhotosStore.removeById(id) }
+            withContext(Dispatchers.IO) {
+                recentSourcePhotosStore.removeById(id)
+                _recentPhotos.value = recentSourcePhotosStore.listRecent()
+            }
             refreshCacheSize()
         }
     }
 
     fun clearRecentPhotos() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { recentSourcePhotosStore.clearAll() }
+            withContext(Dispatchers.IO) {
+                recentSourcePhotosStore.clearAll()
+                _recentPhotos.value = emptyList()
+            }
             refreshCacheSize()
             _uiState.update { it.copy(userMessage = UiText.Resource(R.string.msg_recents_cleared)) }
         }

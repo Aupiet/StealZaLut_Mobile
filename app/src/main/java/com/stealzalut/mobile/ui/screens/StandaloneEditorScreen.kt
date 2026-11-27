@@ -118,11 +118,12 @@ fun StandaloneEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val recentPhotos by viewModel.recentPhotos.collectAsState()
     val delegate = viewModel.lightroomDelegate
     val context = LocalContext.current
 
-    val recentPhotos = remember(uiState.editorSourceBitmap, uiState.currentDestination, uiState.editorProjects) {
-        viewModel.listRecentSourcePhotos()
+    LaunchedEffect(uiState.editorSourcePath, uiState.currentDestination, uiState.editorProjects.size) {
+        viewModel.refreshRecentPhotos()
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(

@@ -1255,7 +1255,8 @@ class PythonBridgeRepository(
                 top = c.top,
                 right = c.right,
                 bottom = c.bottom,
-                angle = c.angle
+                angle = c.angle,
+                flipHorizontal = c.flipHorizontal
             )
         )
     }

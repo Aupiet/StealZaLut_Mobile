@@ -1195,4 +1195,9 @@
     <string name="editor_presets_section_title">Presets</string>
     <string name="editor_effects_subtab_vignette_grain">Vignette &amp; Grain</string>
     <string name="editor_collapse_handle_desc">Collapse drawer</string>
+    <string name="editor_hsl_hue_color">Hue (%1$s)</string>
+    <string name="editor_hsl_sat_color">Saturation (%1$s)</string>
+    <string name="editor_hsl_lum_color">Luminance (%1$s)</string>
+    <string name="crop_flip_horizontal">Flip H</string>
+    <string name="editor_zoom_badge_desc">Reset zoom</string>
 </resources>

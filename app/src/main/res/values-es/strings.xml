@@ -1195,4 +1195,9 @@
     <string name="editor_presets_section_title">Presets</string>
     <string name="editor_effects_subtab_vignette_grain">Viñeta y Grano</string>
     <string name="editor_collapse_handle_desc">Contraer panel</string>
+    <string name="editor_hsl_hue_color">Tono (%1$s)</string>
+    <string name="editor_hsl_sat_color">Saturación (%1$s)</string>
+    <string name="editor_hsl_lum_color">Luminancia (%1$s)</string>
+    <string name="crop_flip_horizontal">Espejo H</string>
+    <string name="editor_zoom_badge_desc">Restablecer zoom</string>
 </resources>

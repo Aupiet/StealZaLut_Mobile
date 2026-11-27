@@ -278,6 +278,7 @@ fun StandaloneEditorContent(
     previewRecentBitmaps: Map<String, Bitmap> = emptyMap(),
     previewProjectBitmaps: Map<String, Bitmap> = emptyMap(),
     initialDrawerExpanded: Boolean = true,
+    initialSubTabs: Map<Int, Int> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val lrParams = uiState.editorLightroomParams
@@ -294,7 +295,7 @@ fun StandaloneEditorContent(
     var isPhotoSheetVisible by remember { mutableStateOf(false) }
     var cropAspectRatio by remember { mutableStateOf(CropAspectRatio.ORIGINAL) }
     var initialCropRegion by remember { mutableStateOf<CropRegion?>(null) }
-    val subTabByPole = remember { mutableStateMapOf<Int, Int>() }
+    val subTabByPole = remember { mutableStateMapOf<Int, Int>().apply { putAll(initialSubTabs) } }
 
     val activeTool = uiState.editorActiveTool.coerceIn(EditorToolPole.LIGHT, EditorToolPole.PRESETS)
     val activeSubTab = if (activeTool == EditorToolPole.CROP) {
@@ -403,6 +404,7 @@ fun StandaloneEditorContent(
                         onPasteSettings = onPasteSettings,
                         gpuDeltas = uiState.editorGpuDeltas,
                         cropAngle = if (isCropOverlayVisible) uiState.editorCropRegion.angle else 0f,
+                        cropFlipHorizontal = uiState.editorCropRegion.flipHorizontal,
                         isGesturesEnabled = !isCropOverlayVisible,
                         showLutPill = !isCropOverlayVisible,
                         modifier = Modifier.fillMaxSize()
@@ -589,9 +591,19 @@ fun StandaloneEditorContent(
                                                         selectedRatio = cropAspectRatio,
                                                         onRatioChange = { cropAspectRatio = it },
                                                         onCropFinished = onCropFinished,
+                                                        onRotateMinus90 = {
+                                                            val rotated = CropPhysics.rotateMinus90(uiState.editorCropRegion)
+                                                            onUpdateCropRegion(rotated)
+                                                            onCropFinished()
+                                                        },
                                                         onRotate90 = {
                                                             val rotated = CropPhysics.rotate90(uiState.editorCropRegion)
                                                             onUpdateCropRegion(rotated)
+                                                            onCropFinished()
+                                                        },
+                                                        onFlipHorizontal = {
+                                                            val flipped = CropPhysics.flipHorizontal(uiState.editorCropRegion)
+                                                            onUpdateCropRegion(flipped)
                                                             onCropFinished()
                                                         }
                                                     )

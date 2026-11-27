@@ -175,6 +175,7 @@ fun StudioLiveScreen(
     onSearchFocusChange: (Boolean) -> Unit = {},
     onAnalyzeZones: () -> Unit = {},
     onSelectedZoneWeightChange: (Float) -> Unit = {},
+    showDeveloperTelemetry: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var matrixZoom by remember { mutableFloatStateOf(1.0f) }
@@ -293,13 +294,15 @@ fun StudioLiveScreen(
                         onOpenTileSliders = onOpenMatrixTileSliders,
                         onDismissTileSliders = onDismissMatrixTileSliders,
                         onUpdateTileSliders = onUpdateMatrixTileSliders,
-                        onPromoteTileToStudio = onPromoteMatrixTileToStudio
+                        onPromoteTileToStudio = onPromoteMatrixTileToStudio,
+                        showDeveloperTelemetry = showDeveloperTelemetry
                     )
                 }
 
                 state.viewportMode == StudioViewportMode.AB_LUT -> {
                     ComparatorAbContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onKeepSlotA = onKeepSlotA,
                         onKeepSlotB = onKeepSlotB,
                         onFilmstripTap = onFilmstripTap,
@@ -324,6 +327,7 @@ fun StudioLiveScreen(
                 state.activeTab == StudioLiveTab.LOOKS -> {
                     LooksLibraryContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onFilmstripTap = onFilmstripTap,
                         onFilmstripLongPress = onFilmstripLongPress,
                         onRemoveFilmstripItem = onRemoveFilmstripItem,
@@ -339,6 +343,7 @@ fun StudioLiveScreen(
                 state.activeTab == StudioLiveTab.ZONES -> {
                     ZonesContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onAnalyzeZones = onAnalyzeZones,
                         onZoneCorrespondenceChanged = onZoneCorrespondenceChanged,
                         onResetZoneCorrespondences = onResetZoneCorrespondences,
@@ -352,6 +357,7 @@ fun StudioLiveScreen(
                 else -> {
                     SettingsAutoContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onRunAutoLut = onRunAutoLut,
                         onMethodSelected = onMethodSelected,
                         onLutSizeSelected = onLutSizeSelected,
@@ -545,6 +551,7 @@ private fun rememberViewportToastMessage(state: StudioLiveUiState): String? = wh
 @Composable
 private fun LooksLibraryContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onFilmstripTap: (FilmstripLutItem) -> Unit,
     onFilmstripLongPress: (FilmstripLutItem) -> Unit,
     onRemoveFilmstripItem: (FilmstripLutItem) -> Unit,
@@ -579,6 +586,7 @@ private fun LooksLibraryContent(
                 isCacheHit = state.isCacheHit,
                 cacheUsedMb = state.cacheUsedMb,
                 cacheMaxMb = state.cacheMaxMb,
+                showDeveloperTelemetry = showDeveloperTelemetry,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -676,6 +684,7 @@ private fun LooksLibraryContent(
 @Composable
 private fun SettingsAutoContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onRunAutoLut: (AutoLutProfile) -> Unit,
     onMethodSelected: (ColorTransferMethod) -> Unit,
     onLutSizeSelected: (LutSize) -> Unit,
@@ -716,6 +725,7 @@ private fun SettingsAutoContent(
                 isCacheHit = state.isCacheHit,
                 cacheUsedMb = state.cacheUsedMb,
                 cacheMaxMb = state.cacheMaxMb,
+                showDeveloperTelemetry = showDeveloperTelemetry,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -776,6 +786,14 @@ private fun SettingsAutoContent(
                             onClick = { onLutSizeSelected(size) }
                         )
                     }
+                    item(key = "sep_lut_space") {
+                        Box(
+                            modifier = Modifier
+                                .width(AppDimens.DividerThickness)
+                                .height(AppDimens.IconNormal)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                    }
                     items(RgbSpaces.CUBE_SPACES, key = { "spc_${it.key}" }) { space ->
                         val isSelected = state.exportColorSpaceKey.equals(space.key, ignoreCase = true)
                         SzlTactileChip(
@@ -783,6 +801,14 @@ private fun SettingsAutoContent(
                             selected = isSelected,
                             unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onColorSpaceSelected(space.key) }
+                        )
+                    }
+                    item(key = "sep_space_algo") {
+                        Box(
+                            modifier = Modifier
+                                .width(AppDimens.DividerThickness)
+                                .height(AppDimens.IconNormal)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                         )
                     }
                     items(methods, key = { "meth_${it.key}" }) { method ->
@@ -879,6 +905,7 @@ private fun SettingsAutoContent(
 @Composable
 private fun ZonesContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onAnalyzeZones: () -> Unit,
     onZoneCorrespondenceChanged: (Int, Int) -> Unit,
     onResetZoneCorrespondences: () -> Unit,
@@ -920,6 +947,7 @@ private fun ZonesContent(
                     isCacheHit = state.isCacheHit,
                     cacheUsedMb = state.cacheUsedMb,
                     cacheMaxMb = state.cacheMaxMb,
+                    showDeveloperTelemetry = showDeveloperTelemetry,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -992,6 +1020,7 @@ private fun ZonesContent(
 @Composable
 private fun ComparatorAbContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onKeepSlotA: () -> Unit,
     onKeepSlotB: () -> Unit,
     onFilmstripTap: (FilmstripLutItem) -> Unit,
@@ -1036,6 +1065,7 @@ private fun ComparatorAbContent(
             isCacheHit = state.isCacheHit,
             cacheUsedMb = state.cacheUsedMb,
             cacheMaxMb = state.cacheMaxMb,
+            showDeveloperTelemetry = showDeveloperTelemetry,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)

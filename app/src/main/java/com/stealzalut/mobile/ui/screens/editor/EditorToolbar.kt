@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -130,7 +131,10 @@ fun EditorToolbar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
+                    Box(
+                        modifier = Modifier.width(AppDimens.IconLarge),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = tool.iconProvider(iconSet),
                             contentDescription = stringResource(tool.labelRes),
@@ -140,6 +144,7 @@ fun EditorToolbar(
                         if (hasModifications || isMuted) {
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.TopEnd)
                                     .size(AppDimens.SubTabDotSize)
                                     .clip(CircleShape)
                                     .background(

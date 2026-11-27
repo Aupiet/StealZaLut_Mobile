@@ -106,7 +106,8 @@ fun LookMatrixGrid(
     onOpenTileSliders: (String) -> Unit = {},
     onDismissTileSliders: () -> Unit = {},
     onUpdateTileSliders: (tileId: String, overrides: TileSliderOverrides) -> Unit = { _, _ -> },
-    onPromoteTileToStudio: (String) -> Unit = {}
+    onPromoteTileToStudio: (String) -> Unit = {},
+    showDeveloperTelemetry: Boolean = false
 ) {
     val transformableState: TransformableState = rememberTransformableState { zoomChange, offsetChange, _ ->
         onTransformChange(zoomChange, offsetChange)
@@ -161,12 +162,14 @@ fun LookMatrixGrid(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.matrix_total_ms, totalTimeMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.szlColors.success,
-                maxLines = 1
-            )
+            if (showDeveloperTelemetry) {
+                Text(
+                    text = stringResource(R.string.matrix_total_ms, totalTimeMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.szlColors.success,
+                    maxLines = 1
+                )
+            }
         }
 
         // 2x2 Synchronized Grid

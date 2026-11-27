@@ -606,16 +606,22 @@ private fun ZoneInspectorTab(
                             )
                             Spacer(modifier = Modifier.width(AppDimens.SpacingSmall))
                             Text(
-                                text = if (maskMode == "bw") "Masque N&B" else "Masque Couleur", // GUARD_ALLOW
+                                text = stringResource(
+                                    if (maskMode == "bw") R.string.zone_mask_mode_bw else R.string.zone_mask_mode_color
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
+                    val fallbackZoneLabel = stringResource(
+                        R.string.zone_analyzed_fallback,
+                        DEFAULT_ZONE_NAMES.getOrElse(selectedZoneIndex) { "Zone" }
+                    )
                     val changeText = activeLink?.describeChange?.ifEmpty { null }
                         ?: selectedZone.describeZone.ifEmpty { null }
-                        ?: "${DEFAULT_ZONE_NAMES.getOrElse(selectedZoneIndex) { "Zone" }} · Teinte et luminance analysées" // GUARD_ALLOW
+                        ?: fallbackZoneLabel
 
                     Text(
                         text = changeText, // GUARD_ALLOW

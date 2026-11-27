@@ -61,6 +61,7 @@ import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.ui.components.SzlTactileChip
+import com.stealzalut.mobile.ui.theme.ColorCardReference
 import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.szlColors
 import kotlin.math.abs
@@ -783,7 +784,7 @@ fun EditorCropOverlay(
             val handleLen = AppDimens.IconMedium.toPx()
             val handleThickness = AppDimens.BorderThick.toPx()
             val shadowThickness = handleThickness + AppDimens.BorderThin.toPx() * 2f
-            val shadowColor = Color.Black.copy(alpha = 0.5f)
+            val shadowColor = ColorCardReference.NeutralDarkBackground.copy(alpha = 0.5f)
 
             fun drawLBracket(cornerX: Float, cornerY: Float, dirX: Float, dirY: Float) {
                 drawLine(shadowColor, Offset(cornerX, cornerY), Offset(cornerX + dirX * handleLen, cornerY), shadowThickness)

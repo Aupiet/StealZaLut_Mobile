@@ -114,13 +114,13 @@ fun EditorColorGradingPanel(
 
     val wheelSpectrum = remember {
         listOf(
-            Color.Red,
-            Color.Yellow,
-            Color.Green,
-            Color.Cyan,
-            Color.Blue,
-            Color.Magenta,
-            Color.Red
+            ColorCardReference.HslRed,
+            ColorCardReference.HslYellow,
+            ColorCardReference.HslGreen,
+            ColorCardReference.HslAqua,
+            ColorCardReference.HslBlue,
+            ColorCardReference.HslMagenta,
+            ColorCardReference.HslRed
         )
     }
 

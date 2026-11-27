@@ -138,7 +138,6 @@ fun LookMatrixGrid(
                     SzlPillBadge(
                         text = stringResource(R.string.matrix_mode_4_algos),
                         style = if (matrixMode == MatrixCompareMode.FOUR_ALGOS) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.FOUR_ALGOS) }
                     )
                 }
@@ -146,7 +145,6 @@ fun LookMatrixGrid(
                     SzlPillBadge(
                         text = stringResource(R.string.matrix_mode_4_luts),
                         style = if (matrixMode == MatrixCompareMode.FOUR_LUTS) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.FOUR_LUTS) }
                     )
                 }
@@ -155,7 +153,6 @@ fun LookMatrixGrid(
                         text = stringResource(R.string.matrix_mode_custom),
                         style = if (matrixMode == MatrixCompareMode.CUSTOM) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
                         leadingIcon = if (matrixMode == MatrixCompareMode.CUSTOM) MaterialTheme.icons.statusCheck else null,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.CUSTOM) }
                     )
                 }
@@ -275,7 +272,6 @@ fun LookMatrixGrid(
                                 text = stringResource(R.string.matrix_btn_change_lut_algo),
                                 style = SzlPillStyle.INACTIVE,
                                 leadingIcon = MaterialTheme.icons.navSettings,
-                                enforceMinTouchTarget = false,
                                 onClick = { onOpenTileSliders(selectedTile.id) }
                             )
                         }
@@ -574,7 +570,6 @@ fun TileSliderOverrideSheet(
                 SzlPillBadge(
                     text = stringResource(R.string.matrix_btn_change_lut_algo),
                     style = SzlPillStyle.INACTIVE,
-                    enforceMinTouchTarget = false,
                     onClick = onChangeLutAlgo
                 )
                 IconButton(

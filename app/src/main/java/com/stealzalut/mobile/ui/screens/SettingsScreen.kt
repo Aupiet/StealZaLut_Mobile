@@ -254,7 +254,7 @@ fun SettingsScreenContent(
                                 label = stringResource(R.string.settings_btn_from_lut),
                                 onClick = onOpenLutThemeSheet,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 borderColor = MaterialTheme.colorScheme.primary
                             )
                         }

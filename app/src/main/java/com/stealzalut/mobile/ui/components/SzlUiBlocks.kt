@@ -378,7 +378,7 @@ fun SzlActionRow(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (valueBadgeHighlighted) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
@@ -1098,19 +1098,25 @@ fun SzlRecentPhotosStrip(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(AppDimens.SpacingMicro)
-                                .size(AppDimens.RecentDeleteBadgeSize)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.szlColors.overlayOnImage)
-                                .clickable(role = Role.Button) { onRemovePhoto(photo.id) },
-                            contentAlignment = Alignment.Center
+                                .size(AppDimens.MinInteractiveTarget)
+                                .clickable(role = Role.Button) { onRemovePhoto(photo.id) }
+                                .padding(AppDimens.SpacingMicro),
+                            contentAlignment = Alignment.TopEnd
                         ) {
-                            Icon(
-                                imageVector = MaterialTheme.icons.actionClose,
-                                contentDescription = stringResource(R.string.recent_photos_remove_cd),
-                                tint = MaterialTheme.szlColors.onOverlayOnImage,
-                                modifier = Modifier.size(AppDimens.RecentDeleteIconSize)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(AppDimens.RecentDeleteBadgeSize)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.szlColors.overlayOnImage),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = MaterialTheme.icons.actionClose,
+                                    contentDescription = stringResource(R.string.recent_photos_remove_cd),
+                                    tint = MaterialTheme.szlColors.onOverlayOnImage,
+                                    modifier = Modifier.size(AppDimens.RecentDeleteIconSize)
+                                )
+                            }
                         }
                     }
                 }

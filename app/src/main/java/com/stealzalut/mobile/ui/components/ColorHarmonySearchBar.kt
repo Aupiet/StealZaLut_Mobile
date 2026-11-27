@@ -166,7 +166,7 @@ fun ColorHarmonySearchBar(
                 if (searchQuery.isNotEmpty() && isSearchFocused) {
                     IconButton(
                         onClick = onClearQuery,
-                        modifier = Modifier.size(AppDimens.PillHeightCompact)
+                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                     ) {
                         Icon(
                             imageVector = MaterialTheme.icons.actionClose,
@@ -181,25 +181,32 @@ fun ColorHarmonySearchBar(
                     SzlPillBadge(
                         text = stringResource(R.string.explorer_search_ok_btn),
                         style = SzlPillStyle.ACTIVE_PRIMARY,
-                        enforceMinTouchTarget = false,
                         onClick = {
                             focusManager.clearFocus()
                             onSubmitSearch()
                         }
                     )
                 } else {
-                    Text(
-                        text = stringResource(R.string.explorer_search_filters_pill),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false,
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
+                            .defaultMinSize(
+                                minWidth = AppDimens.MinInteractiveTarget,
+                                minHeight = AppDimens.MinInteractiveTarget
+                            )
                             .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                             .clickable(role = Role.Button) { onSearchFocusChange(true) }
-                            .padding(horizontal = AppDimens.SpacingMedium, vertical = AppDimens.SpacingExtraSmall)
-                    )
+                            .padding(horizontal = AppDimens.SpacingMedium)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.explorer_search_filters_pill),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }
@@ -247,7 +254,6 @@ fun ColorHarmonySearchBar(
                         stringResource(R.string.explorer_harmony_source_short)
                     },
                     style = if (isOppositeActive) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                    enforceMinTouchTarget = false,
                     onClick = {
                         val next = if (isOppositeActive) {
                             ExplorerHarmonyFilter.PHOTO_A
@@ -288,20 +294,17 @@ fun ColorHarmonySearchBar(
                         SzlPillBadge(
                             text = stringResource(R.string.explorer_mix_all),
                             style = if (explorerMixFilter == ExplorerMixFilter.MIX_ALL) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
                             onClick = { onMixFilterChange(ExplorerMixFilter.MIX_ALL) }
                         )
                         SzlPillBadge(
                             text = stringResource(R.string.explorer_mix_catalog),
                             style = if (explorerMixFilter == ExplorerMixFilter.CATALOG_ONLY) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
                             onClick = { onMixFilterChange(ExplorerMixFilter.CATALOG_ONLY) }
                         )
                         if (isUnsplashConfigured) {
                             SzlPillBadge(
                                 text = stringResource(R.string.explorer_mix_unsplash),
                                 style = if (explorerMixFilter == ExplorerMixFilter.UNSPLASH_ONLY) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                                enforceMinTouchTarget = false,
                                 onClick = { onMixFilterChange(ExplorerMixFilter.UNSPLASH_ONLY) }
                             )
                         }
@@ -323,7 +326,6 @@ fun ColorHarmonySearchBar(
                             SzlPillBadge(
                                 text = moodChipLabel(chip),
                                 style = if (isActive) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                                enforceMinTouchTarget = false,
                                 onClick = { onToggleMoodChip(chip) }
                             )
                         }
@@ -345,7 +347,6 @@ fun ColorHarmonySearchBar(
                             SzlPillBadge(
                                 text = orientationLabel(orientation),
                                 style = if (isActive) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                                enforceMinTouchTarget = false,
                                 onClick = { onToggleOrientation(orientation) }
                             )
                         }
@@ -365,6 +366,10 @@ private fun SwatchCircleItem(
 ) {
     Column(
         modifier = Modifier
+            .defaultMinSize(
+                minWidth = AppDimens.MinInteractiveTarget,
+                minHeight = AppDimens.MinInteractiveTarget
+            )
             .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = AppDimens.SpacingMicro, vertical = AppDimens.SpacingMicro),

@@ -469,15 +469,16 @@ fun StandaloneEditorContent(
                                     .fillMaxWidth()
                                     .padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)
                             ) {
-                                // Collapse Pill Handle (>= 48dp accessible hit height via padding/target)
+                                // Collapse Pill Handle (>= 48dp accessible hit height)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                                         .clickable(
                                             onClickLabel = stringResource(R.string.editor_collapse_handle_desc)
                                         ) { isDrawerExpanded = false }
-                                        .padding(vertical = AppDimens.SpacingSmall),
+                                        .padding(vertical = AppDimens.SpacingExtraSmall),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(

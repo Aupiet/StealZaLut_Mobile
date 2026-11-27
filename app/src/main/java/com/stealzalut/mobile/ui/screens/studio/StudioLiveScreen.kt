@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -434,6 +436,7 @@ private fun StudioLiveTopBar(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                         .clickable(role = Role.Button, onClick = onOpenPhotoSwitcher)
                 ) {
@@ -482,23 +485,25 @@ private fun StudioLiveTopBar(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall, Alignment.CenterHorizontally)
+                ) {
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_orig),
                         style = if (state.viewportMode == StudioViewportMode.ORIG_SPLIT) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.ORIG_SPLIT) }
                     )
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_ab),
                         style = if (state.viewportMode == StudioViewportMode.AB_LUT) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.AB_LUT) }
                     )
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_matrix),
                         style = if (state.viewportMode == StudioViewportMode.MATRIX_2X2) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.MATRIX_2X2) }
                     )
                 }
@@ -509,7 +514,6 @@ private fun StudioLiveTopBar(
                             text = stringResource(R.string.studio_live_export_btn),
                             style = SzlPillStyle.ACTIVE_PRIMARY,
                             leadingIcon = MaterialTheme.icons.actionExport,
-                            enforceMinTouchTarget = false,
                             onClick = onProceedToExport
                         )
                     }
@@ -518,7 +522,6 @@ private fun StudioLiveTopBar(
                             text = stringResource(R.string.studio_live_swap_btn),
                             style = SzlPillStyle.INACTIVE,
                             leadingIcon = MaterialTheme.icons.actionSwap,
-                            enforceMinTouchTarget = false,
                             onClick = onSwapSlotsAB
                         )
                     }
@@ -526,7 +529,6 @@ private fun StudioLiveTopBar(
                         SzlPillBadge(
                             text = stringResource(R.string.studio_live_sync_zoom_badge, matrixZoom),
                             style = SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
                             onClick = onResetMatrixZoom
                         )
                     }
@@ -1267,16 +1269,15 @@ private fun ExplorerContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = remote.photographerName.ifBlank { remote.photographerUsername },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = TextDecoration.Underline,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Box(
+                                            contentAlignment = Alignment.CenterStart,
                                             modifier = Modifier
                                                 .weight(1f, fill = false)
+                                                .defaultMinSize(
+                                                    minWidth = AppDimens.MinInteractiveTarget,
+                                                    minHeight = AppDimens.MinInteractiveTarget
+                                                )
+                                                .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
                                                 .clickable(role = Role.Button) {
                                                     runCatching {
                                                         context.startActivity(
@@ -1284,28 +1285,48 @@ private fun ExplorerContent(
                                                         )
                                                     }
                                                 }
-                                        )
+                                        ) {
+                                            Text(
+                                                text = remote.photographerName.ifBlank { remote.photographerUsername },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = TextDecoration.Underline,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Text(
                                             text = stringResource(R.string.explorer_photo_on_mid),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = stringResource(R.string.explorer_unsplash_brand),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = TextDecoration.Underline,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            modifier = Modifier.clickable(role = Role.Button) {
-                                                runCatching {
-                                                    context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, Uri.parse(remote.unsplashReferralUri))
-                                                    )
+                                        Box(
+                                            contentAlignment = Alignment.CenterStart,
+                                            modifier = Modifier
+                                                .defaultMinSize(
+                                                    minWidth = AppDimens.MinInteractiveTarget,
+                                                    minHeight = AppDimens.MinInteractiveTarget
+                                                )
+                                                .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
+                                                .clickable(role = Role.Button) {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(remote.unsplashReferralUri))
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        )
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.explorer_unsplash_brand),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = TextDecoration.Underline,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1362,7 +1383,7 @@ private fun StudioLiveBottomTabBar(
                             text = label,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

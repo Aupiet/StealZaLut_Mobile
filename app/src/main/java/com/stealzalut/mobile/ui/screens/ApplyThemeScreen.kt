@@ -256,6 +256,7 @@ fun ApplyThemeScreen(
             onZoneSelected = liveViewModel::selectZoneForMask,
             onToggleZoneMaskMode = liveViewModel::toggleZoneMaskMode,
             onSelectedZoneWeightChange = liveViewModel::setSelectedZoneWeight,
+            showDeveloperTelemetry = uiState.settings.developerMode,
             modifier = modifier
         )
 

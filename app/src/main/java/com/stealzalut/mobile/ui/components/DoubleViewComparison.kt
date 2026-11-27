@@ -106,7 +106,8 @@ fun DoubleViewComparison(
     slotAIntensity: Float = 1.0f,
     isCacheHit: Boolean = false,
     cacheUsedMb: Int = 0,
-    cacheMaxMb: Int = 32
+    cacheMaxMb: Int = 32,
+    showDeveloperTelemetry: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -159,7 +160,7 @@ fun DoubleViewComparison(
                         }
                     }
 
-                    if (executionTimeMs != null) {
+                    if (showDeveloperTelemetry && executionTimeMs != null) {
                         Surface(
                             shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
                             color = MaterialTheme.colorScheme.tertiaryContainer
@@ -361,7 +362,7 @@ fun DoubleViewComparison(
                                 .align(Alignment.TopEnd)
                                 .padding(AppDimens.SpacingStandard)
                         )
-                    } else if (!showHeaderBar && isCacheHit) {
+                    } else if (showDeveloperTelemetry && !showHeaderBar && isCacheHit) {
                         SzlPillBadge(
                             text = stringResource(R.string.studio_live_cache_hd_badge, cacheUsedMb, cacheMaxMb),
                             style = SzlPillStyle.SUCCESS_OUTLINE,
@@ -392,7 +393,7 @@ fun DoubleViewComparison(
                                 .padding(AppDimens.SpacingStandard)
                         )
 
-                        val afterText = if (!showHeaderBar && executionTimeMs != null) {
+                        val afterText = if (showDeveloperTelemetry && !showHeaderBar && executionTimeMs != null) {
                             if (currentLodTier == LodTier.LOD_2_HD) {
                                 stringResource(R.string.studio_live_badge_hd_ms, executionTimeMs)
                             } else {

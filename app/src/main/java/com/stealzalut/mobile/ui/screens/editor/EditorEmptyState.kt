@@ -314,10 +314,13 @@ private fun formatRelativeDate(timestamp: Long): String {
     val oneHour = 60 * oneMinute
     val oneDay = 24 * oneHour
 
+    val locale = Locale.getDefault()
+    val formatter = remember(locale) { SimpleDateFormat("dd/MM HH:mm", locale) }
+
     return when {
         diff < oneMinute -> stringResource(R.string.editor_relative_just_now)
         diff < oneHour -> stringResource(R.string.editor_relative_minutes, (diff / oneMinute).toInt())
         diff < oneDay -> stringResource(R.string.editor_relative_hours, (diff / oneHour).toInt())
-        else -> SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(timestamp))
+        else -> formatter.format(Date(timestamp))
     }
 }

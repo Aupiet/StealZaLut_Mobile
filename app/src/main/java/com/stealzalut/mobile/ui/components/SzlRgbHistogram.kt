@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,16 +124,19 @@ fun SzlRgbHistogram(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    val channelLegends = remember {
                         listOf(
                             Triple("L", ColorCardReference.WhiteStep, "Luma"),
                             Triple("R", ColorCardReference.HistogramRed, "Red"),
                             Triple("G", ColorCardReference.HistogramGreen, "Green"),
                             Triple("B", ColorCardReference.HistogramBlue, "Blue")
-                        ).forEach { (label, dotColor, _) ->
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        channelLegends.forEach { (label, dotColor, _) ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
@@ -152,6 +156,12 @@ fun SzlRgbHistogram(
                 }
             }
 
+            val lumPath = remember { Path() }
+            val redPath = remember { Path() }
+            val greenPath = remember { Path() }
+            val bluePath = remember { Path() }
+            val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f) }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,7 +174,6 @@ fun SzlRgbHistogram(
                     if (isEnlarged) {
                         // 25%, 50%, 75% dashed vertical grid lines
                         val gridLineColor = ColorCardReference.WhiteStep.copy(alpha = 0.12f)
-                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                         for (i in 1..3) {
                             val x = width * (i / 4.0f)
                             drawLine(
@@ -177,8 +186,8 @@ fun SzlRgbHistogram(
                         }
                     }
 
-                    fun drawChannel(bins: FloatArray, color: Color) {
-                        val path = Path()
+                    fun drawChannel(path: Path, bins: FloatArray, color: Color) {
+                        path.reset()
                         val stepX = width / (bins.size - 1)
 
                         bins.forEachIndexed { index, normalizedVal ->
@@ -198,10 +207,10 @@ fun SzlRgbHistogram(
                         )
                     }
 
-                    drawChannel(data.lumBins, ColorCardReference.WhiteStep.copy(alpha = 0.45f))
-                    drawChannel(data.redBins, ColorCardReference.HistogramRed)
-                    drawChannel(data.greenBins, ColorCardReference.HistogramGreen)
-                    drawChannel(data.blueBins, ColorCardReference.HistogramBlue)
+                    drawChannel(lumPath, data.lumBins, ColorCardReference.WhiteStep.copy(alpha = 0.45f))
+                    drawChannel(redPath, data.redBins, ColorCardReference.HistogramRed)
+                    drawChannel(greenPath, data.greenBins, ColorCardReference.HistogramGreen)
+                    drawChannel(bluePath, data.blueBins, ColorCardReference.HistogramBlue)
 
                     // Clipping Alerts (FE-017)
                     val hasShadowClipping = (data.redBins.firstOrNull() ?: 0f) > 0.85f ||
@@ -239,11 +248,14 @@ private fun computeHistogram(bitmap: Bitmap): HistogramData {
 
     val width = bitmap.width
     val height = bitmap.height
+    if (width <= 0 || height <= 0) return HistogramData()
     val step = maxOf(1, maxOf(width, height) / 160)
+    val rowPixels = IntArray(width)
 
     for (y in 0 until height step step) {
+        bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
         for (x in 0 until width step step) {
-            val pixel = bitmap.getPixel(x, y)
+            val pixel = rowPixels[x]
             val rVal = AndroidColor.red(pixel)
             val gVal = AndroidColor.green(pixel)
             val bVal = AndroidColor.blue(pixel)

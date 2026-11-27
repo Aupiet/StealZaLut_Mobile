@@ -13,8 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,7 +50,7 @@ fun ApplyThemeScreen(
     viewModel: StealZaLutViewModel,
     modifier: Modifier = Modifier
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showExitStudioConfirmDialog by remember { mutableStateOf(false) }
@@ -63,7 +63,7 @@ fun ApplyThemeScreen(
         val liveViewModel: StudioLiveViewModel = viewModel(
             factory = StudioLiveViewModel.factory(app)
         )
-        val liveState by liveViewModel.uiState.collectAsState()
+        val liveState by liveViewModel.uiState.collectAsStateWithLifecycle()
 
         LaunchedEffect(uiState.sourceBitmap, uiState.sourcePath, uiState.customReferenceBitmap, uiState.savedPresets) {
             liveViewModel.attachSourceAndReference(

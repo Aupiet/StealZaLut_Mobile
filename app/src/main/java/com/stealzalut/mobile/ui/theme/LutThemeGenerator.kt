@@ -276,7 +276,7 @@ object LutThemeGenerator {
         val baseSzl = AppThemes.AmberNoir.szlColors
         val szl = baseSzl.copy(
             sliderActive = accent,
-            sliderInactive = surfaceVariant,
+            sliderInactive = text.copy(alpha = 0.24f),
             sliderThumb = accent,
             sliderBipolarFill = accent,
             chipSelected = primaryContainer,

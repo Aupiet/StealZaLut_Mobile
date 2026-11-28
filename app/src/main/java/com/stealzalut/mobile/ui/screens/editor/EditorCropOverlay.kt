@@ -61,6 +61,7 @@ import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.CropRegion
 import com.stealzalut.mobile.ui.components.SzlTactileChip
+import com.stealzalut.mobile.ui.theme.ColorCardReference
 import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.szlColors
 import kotlin.math.abs
@@ -186,6 +187,35 @@ object CropPhysics {
             top = min(newT, newB),
             right = max(newL, newR),
             bottom = max(newT, newB)
+        )
+    }
+
+    /**
+     * Rotates crop framing by 90 degrees counter-clockwise while preserving bounds.
+     */
+    fun rotateMinus90(crop: CropRegion): CropRegion {
+        val newL = crop.top.coerceIn(0f, 1f)
+        val newT = (1.0f - crop.right).coerceIn(0f, 1f)
+        val newR = crop.bottom.coerceIn(0f, 1f)
+        val newB = (1.0f - crop.left).coerceIn(0f, 1f)
+        return crop.copy(
+            left = min(newL, newR),
+            top = min(newT, newB),
+            right = max(newL, newR),
+            bottom = max(newT, newB)
+        )
+    }
+
+    /**
+     * Mirrors crop framing horizontally and toggles [CropRegion.flipHorizontal].
+     */
+    fun flipHorizontal(crop: CropRegion): CropRegion {
+        val newL = (1.0f - crop.right).coerceIn(0f, 1f)
+        val newR = (1.0f - crop.left).coerceIn(0f, 1f)
+        return crop.copy(
+            left = min(newL, newR),
+            right = max(newL, newR),
+            flipHorizontal = !crop.flipHorizontal
         )
     }
 
@@ -783,7 +813,7 @@ fun EditorCropOverlay(
             val handleLen = AppDimens.IconMedium.toPx()
             val handleThickness = AppDimens.BorderThick.toPx()
             val shadowThickness = handleThickness + AppDimens.BorderThin.toPx() * 2f
-            val shadowColor = Color.Black.copy(alpha = 0.5f)
+            val shadowColor = ColorCardReference.NeutralDarkBackground.copy(alpha = 0.5f)
 
             fun drawLBracket(cornerX: Float, cornerY: Float, dirX: Float, dirY: Float) {
                 drawLine(shadowColor, Offset(cornerX, cornerY), Offset(cornerX + dirX * handleLen, cornerY), shadowThickness)
@@ -941,7 +971,9 @@ fun EditorCropPanel(
     onRatioChange: (CropAspectRatio) -> Unit = {},
     modifier: Modifier = Modifier,
     onCropFinished: (() -> Unit)? = null,
-    onRotate90: (() -> Unit)? = null
+    onRotateMinus90: (() -> Unit)? = null,
+    onRotate90: (() -> Unit)? = null,
+    onFlipHorizontal: (() -> Unit)? = null
 ) {
     var currentAngle by remember(cropRegion.angle) { mutableFloatStateOf(cropRegion.angle) }
 
@@ -951,6 +983,16 @@ fun EditorCropPanel(
             .padding(vertical = AppDimens.SpacingSmall),
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
     ) {
+        CropAngleDial(
+            title = stringResource(R.string.crop_straighten_title),
+            angle = currentAngle,
+            onAngleChange = { angle ->
+                currentAngle = angle
+                onCropRegionChange(cropRegion.copy(angle = angle))
+            },
+            onAngleChangeFinished = onCropFinished
+        )
+
         val ratioScrollState = androidx.compose.foundation.rememberScrollState()
         Row(
             modifier = Modifier
@@ -960,10 +1002,23 @@ fun EditorCropPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             SzlTactileChip(
+                label = "-90°", // GUARD_ALLOW
+                selected = false,
+                useMonoFont = true,
+                onClick = { onRotateMinus90?.invoke() }
+            )
+
+            SzlTactileChip(
                 label = "90°", // GUARD_ALLOW
                 selected = false,
                 useMonoFont = true,
                 onClick = { onRotate90?.invoke() }
+            )
+
+            SzlTactileChip(
+                label = stringResource(R.string.crop_flip_horizontal),
+                selected = cropRegion.flipHorizontal,
+                onClick = { onFlipHorizontal?.invoke() }
             )
 
             CropAspectRatio.entries.forEach { ratio ->
@@ -980,16 +1035,6 @@ fun EditorCropPanel(
                 )
             }
         }
-
-        CropAngleDial(
-            title = stringResource(R.string.crop_straighten_title),
-            angle = currentAngle,
-            onAngleChange = { angle ->
-                currentAngle = angle
-                onCropRegionChange(cropRegion.copy(angle = angle))
-            },
-            onAngleChangeFinished = onCropFinished
-        )
     }
 }
 

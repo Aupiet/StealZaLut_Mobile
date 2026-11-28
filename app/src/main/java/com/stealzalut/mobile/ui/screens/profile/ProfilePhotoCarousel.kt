@@ -234,8 +234,9 @@ fun ProfilePhotoCarouselContent(
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (activeBmp != null && !activeBmp.isRecycled) {
+                            val imageBitmap = remember(activeBmp) { activeBmp.asImageBitmap() }
                             Image(
-                                bitmap = activeBmp.asImageBitmap(),
+                                bitmap = imageBitmap,
                                 contentDescription = pageImage.themeName ?: stringResource(R.string.profile_default_look_name),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -291,7 +292,7 @@ fun ProfilePhotoCarouselContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = monoFont,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)

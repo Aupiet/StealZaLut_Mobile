@@ -210,6 +210,7 @@ object LightroomSerializer {
                 put("right", sanitizeFloat(cropRegion.right))
                 put("bottom", sanitizeFloat(cropRegion.bottom))
                 put("angle", sanitizeFloat(cropRegion.angle))
+                put("flip_horizontal", cropRegion.flipHorizontal)
             }
             root.put("crop", cropObj)
         }
@@ -324,6 +325,7 @@ object LightroomSerializer {
                 appendLine("""      crs:CropRight="${fmt(cropRegion.right)}"""")
                 appendLine("""      crs:CropBottom="${fmt(cropRegion.bottom)}"""")
                 appendLine("""      crs:CropAngle="${fmt(cropRegion.angle)}"""")
+                appendLine("""      crs:FlipHorizontal="${cropRegion.flipHorizontal}"""")
             }
             appendLine("""      crs:HasSettings="True">""")
             appendLine(pointsSeq("ToneCurvePV2012", model.toneCurve.rgbPoints))

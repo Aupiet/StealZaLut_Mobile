@@ -44,8 +44,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,12 +117,13 @@ fun StandaloneEditorScreen(
     viewModel: StealZaLutViewModel,
     modifier: Modifier = Modifier
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentPhotos by viewModel.recentPhotos.collectAsStateWithLifecycle()
     val delegate = viewModel.lightroomDelegate
     val context = LocalContext.current
 
-    val recentPhotos = remember(uiState.editorSourceBitmap, uiState.currentDestination, uiState.editorProjects) {
-        viewModel.listRecentSourcePhotos()
+    LaunchedEffect(uiState.editorSourcePath, uiState.currentDestination, uiState.editorProjects.size) {
+        viewModel.refreshRecentPhotos()
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -278,6 +279,7 @@ fun StandaloneEditorContent(
     previewRecentBitmaps: Map<String, Bitmap> = emptyMap(),
     previewProjectBitmaps: Map<String, Bitmap> = emptyMap(),
     initialDrawerExpanded: Boolean = true,
+    initialSubTabs: Map<Int, Int> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val lrParams = uiState.editorLightroomParams
@@ -294,7 +296,7 @@ fun StandaloneEditorContent(
     var isPhotoSheetVisible by remember { mutableStateOf(false) }
     var cropAspectRatio by remember { mutableStateOf(CropAspectRatio.ORIGINAL) }
     var initialCropRegion by remember { mutableStateOf<CropRegion?>(null) }
-    val subTabByPole = remember { mutableStateMapOf<Int, Int>() }
+    val subTabByPole = remember { mutableStateMapOf<Int, Int>().apply { putAll(initialSubTabs) } }
 
     val activeTool = uiState.editorActiveTool.coerceIn(EditorToolPole.LIGHT, EditorToolPole.PRESETS)
     val activeSubTab = if (activeTool == EditorToolPole.CROP) {
@@ -387,6 +389,26 @@ fun StandaloneEditorContent(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
+                    val memoizedGpuDeltas = remember(
+                        uiState.editorLightroomParams,
+                        uiState.editorCropRegion,
+                        uiState.editorCustomLutPath,
+                        uiState.mutedToolIds,
+                        uiState.editorCommittedSnapshot,
+                        uiState.step3Exposure,
+                        uiState.step3Contrast,
+                        uiState.step3Highlights,
+                        uiState.step3Shadows,
+                        uiState.step3Temperature,
+                        uiState.step3Tint,
+                        uiState.step3Vibrance,
+                        uiState.step3Saturation,
+                        uiState.step3Clarity,
+                        uiState.step3Sharpen,
+                        uiState.step3Grain
+                    ) {
+                        uiState.editorGpuDeltas
+                    }
                     EditorViewport(
                         sourceBitmap = uiState.editorSourceBitmap,
                         previewBitmap = uiState.editorPreviewBitmap,
@@ -401,8 +423,9 @@ fun StandaloneEditorContent(
                         hasCopiedSettings = uiState.hasCopiedSettings,
                         onCopySettings = onCopySettings,
                         onPasteSettings = onPasteSettings,
-                        gpuDeltas = uiState.editorGpuDeltas,
+                        gpuDeltas = memoizedGpuDeltas,
                         cropAngle = if (isCropOverlayVisible) uiState.editorCropRegion.angle else 0f,
+                        cropFlipHorizontal = uiState.editorCropRegion.flipHorizontal,
                         isGesturesEnabled = !isCropOverlayVisible,
                         showLutPill = !isCropOverlayVisible,
                         modifier = Modifier.fillMaxSize()
@@ -448,15 +471,16 @@ fun StandaloneEditorContent(
                                     .fillMaxWidth()
                                     .padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)
                             ) {
-                                // Collapse Pill Handle (>= 48dp accessible hit height via padding/target)
+                                // Collapse Pill Handle (>= 48dp accessible hit height)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                                         .clickable(
                                             onClickLabel = stringResource(R.string.editor_collapse_handle_desc)
                                         ) { isDrawerExpanded = false }
-                                        .padding(vertical = AppDimens.SpacingSmall),
+                                        .padding(vertical = AppDimens.SpacingExtraSmall),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -476,25 +500,21 @@ fun StandaloneEditorContent(
                                 val isMuted = activeTool in uiState.mutedToolIds
                                 val canReset = activeTool in activeModifications || isMuted
 
+                                val isCropMode = activeTool == EditorToolPole.CROP
                                 SzlSubTabBar(
                                     tabs = subTabs,
                                     selectedTabId = activeSubTab,
                                     onSelectTab = { newSubTab ->
-                                        if (activeTool == EditorToolPole.CROP) {
+                                        if (isCropMode) {
                                             onSelectCropSubTab(newSubTab)
                                         } else {
                                             subTabByPole[activeTool] = newSubTab
                                         }
                                     },
                                     titleWhenSingleTab = if (subTabs.isEmpty()) stringResource(R.string.editor_presets_section_title) else null,
-                                    isMuted = isMuted,
-                                    onToggleMuted = { onToggleToolMuted(activeTool) },
-                                    onReset = {
-                                        if (activeTool == EditorToolPole.CROP) {
-                                            cropAspectRatio = CropAspectRatio.ORIGINAL
-                                        }
-                                        onResetPole(activeTool)
-                                    },
+                                    isMuted = if (isCropMode) null else isMuted,
+                                    onToggleMuted = if (isCropMode) null else ({ onToggleToolMuted(activeTool) }),
+                                    onReset = if (isCropMode) null else ({ onResetPole(activeTool) }),
                                     canReset = canReset
                                 )
 
@@ -589,9 +609,19 @@ fun StandaloneEditorContent(
                                                         selectedRatio = cropAspectRatio,
                                                         onRatioChange = { cropAspectRatio = it },
                                                         onCropFinished = onCropFinished,
+                                                        onRotateMinus90 = {
+                                                            val rotated = CropPhysics.rotateMinus90(uiState.editorCropRegion)
+                                                            onUpdateCropRegion(rotated)
+                                                            onCropFinished()
+                                                        },
                                                         onRotate90 = {
                                                             val rotated = CropPhysics.rotate90(uiState.editorCropRegion)
                                                             onUpdateCropRegion(rotated)
+                                                            onCropFinished()
+                                                        },
+                                                        onFlipHorizontal = {
+                                                            val flipped = CropPhysics.flipHorizontal(uiState.editorCropRegion)
+                                                            onUpdateCropRegion(flipped)
                                                             onCropFinished()
                                                         }
                                                     )
@@ -721,8 +751,9 @@ private fun EditorDarkroomTopBar(
                             )
                         ) {
                             if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+                                val thumbImageBitmap = remember(sourceBitmap) { sourceBitmap.asImageBitmap() }
                                 Image(
-                                    bitmap = sourceBitmap.asImageBitmap(),
+                                    bitmap = thumbImageBitmap,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier

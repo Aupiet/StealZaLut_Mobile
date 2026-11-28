@@ -101,4 +101,27 @@ class LutThemeGeneratorTest {
         )
         assertEquals(AppThemes.DEFAULT_THEME_ID, fallbackSpec.id)
     }
+
+    @Test
+    fun `dark saturated LUT palettes meet WCAG AA 4_6 contrast on surface and primaryContainer`() {
+        val saturatedPalettes = listOf(
+            "Pure Blue" to listOf("#05051A", "#0A0A33", "#0000FF", "#2020AA"),
+            "Deep Red" to listOf("#140404", "#280808", "#990000", "#550000"),
+            "Dark Violet" to listOf("#0C0414", "#1A0A28", "#330066", "#551188")
+        )
+        saturatedPalettes.forEach { (label, hexes) ->
+            val config = LutThemeGenerator.generateFromPaletteHexes(name = label, paletteHexes = hexes)
+            val spec = LutThemeGenerator.toThemeSpec(config)
+            val primaryOnSurface = LutThemeGenerator.contrastRatio(
+                spec.colorScheme.primary.toArgbLong(),
+                spec.colorScheme.surface.toArgbLong()
+            )
+            val onContainerContrast = LutThemeGenerator.contrastRatio(
+                spec.colorScheme.onPrimaryContainer.toArgbLong(),
+                spec.colorScheme.primaryContainer.toArgbLong()
+            )
+            assertTrue("$label primary/surface=$primaryOnSurface", primaryOnSurface >= 4.6)
+            assertTrue("$label onPrimaryContainer/primaryContainer=$onContainerContrast", onContainerContrast >= 4.6)
+        }
+    }
 }

@@ -18,12 +18,13 @@ data class CropSettings(
     val top: Float = 0.0f,
     val right: Float = 1.0f,
     val bottom: Float = 1.0f,
-    val angle: Float = 0.0f
+    val angle: Float = 0.0f,
+    val flipHorizontal: Boolean = false
 ) {
     val hasCrop: Boolean
         get() = abs(left) > 1e-4f || abs(top) > 1e-4f ||
             abs(right - 1.0f) > 1e-4f || abs(bottom - 1.0f) > 1e-4f ||
-            abs(angle) > 1e-4f
+            abs(angle) > 1e-4f || flipHorizontal
 }
 
 data class EffectsSettings(
@@ -160,6 +161,20 @@ object EditorSpatialEffects {
             return SpatialImageResult(rgb, width, height)
         }
         var current = rgb
+        if (s.flipHorizontal) {
+            val flipped = FloatArray(current.size)
+            for (y in 0 until height) {
+                val rowOff = y * width * 3
+                for (x in 0 until width) {
+                    val srcOff = rowOff + (width - 1 - x) * 3
+                    val dstOff = rowOff + x * 3
+                    flipped[dstOff] = current[srcOff]
+                    flipped[dstOff + 1] = current[srcOff + 1]
+                    flipped[dstOff + 2] = current[srcOff + 2]
+                }
+            }
+            current = flipped
+        }
         if (abs(s.angle) > 1e-4f) {
             val rotated = FloatArray(rgb.size)
             val cx = width / 2f

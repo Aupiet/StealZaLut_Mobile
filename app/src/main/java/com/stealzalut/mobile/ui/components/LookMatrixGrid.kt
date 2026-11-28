@@ -106,7 +106,8 @@ fun LookMatrixGrid(
     onOpenTileSliders: (String) -> Unit = {},
     onDismissTileSliders: () -> Unit = {},
     onUpdateTileSliders: (tileId: String, overrides: TileSliderOverrides) -> Unit = { _, _ -> },
-    onPromoteTileToStudio: (String) -> Unit = {}
+    onPromoteTileToStudio: (String) -> Unit = {},
+    showDeveloperTelemetry: Boolean = false
 ) {
     val transformableState: TransformableState = rememberTransformableState { zoomChange, offsetChange, _ ->
         onTransformChange(zoomChange, offsetChange)
@@ -121,24 +122,22 @@ fun LookMatrixGrid(
             .fillMaxSize()
             .background(MaterialTheme.szlColors.photoDarkroom)
     ) {
-        // Matrix Source Toggle Row (`4 Algos | 4 LUTs | Custom` + total render ms)
-        Row(
+        // Matrix Source Toggle Row (`4 Algos | 4 LUTs | Custom` + optional dev total render ms)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.SpacingStandard, vertical = AppDimens.SpacingMedium),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
         ) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 item(key = "mtx_4algos") {
                     SzlPillBadge(
                         text = stringResource(R.string.matrix_mode_4_algos),
                         style = if (matrixMode == MatrixCompareMode.FOUR_ALGOS) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.FOUR_ALGOS) }
                     )
                 }
@@ -146,7 +145,6 @@ fun LookMatrixGrid(
                     SzlPillBadge(
                         text = stringResource(R.string.matrix_mode_4_luts),
                         style = if (matrixMode == MatrixCompareMode.FOUR_LUTS) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.FOUR_LUTS) }
                     )
                 }
@@ -155,18 +153,20 @@ fun LookMatrixGrid(
                         text = stringResource(R.string.matrix_mode_custom),
                         style = if (matrixMode == MatrixCompareMode.CUSTOM) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
                         leadingIcon = if (matrixMode == MatrixCompareMode.CUSTOM) MaterialTheme.icons.statusCheck else null,
-                        enforceMinTouchTarget = false,
                         onClick = { onMatrixModeChange(MatrixCompareMode.CUSTOM) }
                     )
                 }
             }
 
-            Text(
-                text = stringResource(R.string.matrix_total_ms, totalTimeMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.szlColors.success,
-                maxLines = 1
-            )
+            if (showDeveloperTelemetry) {
+                Text(
+                    text = stringResource(R.string.matrix_total_ms, totalTimeMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.szlColors.success,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
         }
 
         // 2x2 Synchronized Grid
@@ -272,7 +272,6 @@ fun LookMatrixGrid(
                                 text = stringResource(R.string.matrix_btn_change_lut_algo),
                                 style = SzlPillStyle.INACTIVE,
                                 leadingIcon = MaterialTheme.icons.navSettings,
-                                enforceMinTouchTarget = false,
                                 onClick = { onOpenTileSliders(selectedTile.id) }
                             )
                         }
@@ -424,8 +423,9 @@ private fun MatrixTileCard(
     ) {
         val bmp = tile.previewBitmap
         if (bmp != null && !bmp.isRecycled) {
+            val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = tile.label,
                 modifier = Modifier
                     .fillMaxSize()
@@ -570,7 +570,6 @@ fun TileSliderOverrideSheet(
                 SzlPillBadge(
                     text = stringResource(R.string.matrix_btn_change_lut_algo),
                     style = SzlPillStyle.INACTIVE,
-                    enforceMinTouchTarget = false,
                     onClick = onChangeLutAlgo
                 )
                 IconButton(

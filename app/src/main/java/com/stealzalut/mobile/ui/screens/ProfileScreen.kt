@@ -33,11 +33,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -88,8 +90,9 @@ fun ProfileScreen(
     viewModel: StealZaLutViewModel,
     modifier: Modifier = Modifier
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context: Context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val shareChooserTitle = stringResource(R.string.detail_btn_share)
     var carouselInitialIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -142,8 +145,14 @@ fun ProfileScreen(
         onPresetTap = { preset -> viewModel.openPresetInEditor(preset) },
         onExportPresetCube = { preset -> viewModel.exportAndShareCubeFromPreset(context, preset) },
         onCreateThemeFromPreset = { preset ->
-            val config = LutThemeGenerator.generateFromPreset(preset)
-            viewModel.applyCustomLutTheme(config)
+            coroutineScope.launch {
+                val hexes = LutThemeGenerator.resolvePreviewHexes(preset)
+                val config = LutThemeGenerator.generateFromPaletteHexes(
+                    name = preset.name.ifBlank { "LUT" },
+                    paletteHexes = hexes
+                )
+                viewModel.applyCustomLutTheme(config)
+            }
         },
         onDeletePreset = { id -> viewModel.deletePreset(id) },
         onNavigateToStudio = { viewModel.navigateTo(AppDestination.STUDIO) },
@@ -371,8 +380,9 @@ private fun GallerySquareTile(
     ) {
         val activeBmp = thumb
         if (activeBmp != null && !activeBmp.isRecycled) {
+            val imageBitmap = remember(activeBmp) { activeBmp.asImageBitmap() }
             Image(
-                bitmap = activeBmp.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = image.themeName ?: stringResource(R.string.profile_default_look_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

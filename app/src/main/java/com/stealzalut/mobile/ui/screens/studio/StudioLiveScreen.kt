@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -175,6 +177,7 @@ fun StudioLiveScreen(
     onSearchFocusChange: (Boolean) -> Unit = {},
     onAnalyzeZones: () -> Unit = {},
     onSelectedZoneWeightChange: (Float) -> Unit = {},
+    showDeveloperTelemetry: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var matrixZoom by remember { mutableFloatStateOf(1.0f) }
@@ -293,13 +296,15 @@ fun StudioLiveScreen(
                         onOpenTileSliders = onOpenMatrixTileSliders,
                         onDismissTileSliders = onDismissMatrixTileSliders,
                         onUpdateTileSliders = onUpdateMatrixTileSliders,
-                        onPromoteTileToStudio = onPromoteMatrixTileToStudio
+                        onPromoteTileToStudio = onPromoteMatrixTileToStudio,
+                        showDeveloperTelemetry = showDeveloperTelemetry
                     )
                 }
 
                 state.viewportMode == StudioViewportMode.AB_LUT -> {
                     ComparatorAbContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onKeepSlotA = onKeepSlotA,
                         onKeepSlotB = onKeepSlotB,
                         onFilmstripTap = onFilmstripTap,
@@ -324,6 +329,7 @@ fun StudioLiveScreen(
                 state.activeTab == StudioLiveTab.LOOKS -> {
                     LooksLibraryContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onFilmstripTap = onFilmstripTap,
                         onFilmstripLongPress = onFilmstripLongPress,
                         onRemoveFilmstripItem = onRemoveFilmstripItem,
@@ -339,6 +345,7 @@ fun StudioLiveScreen(
                 state.activeTab == StudioLiveTab.ZONES -> {
                     ZonesContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onAnalyzeZones = onAnalyzeZones,
                         onZoneCorrespondenceChanged = onZoneCorrespondenceChanged,
                         onResetZoneCorrespondences = onResetZoneCorrespondences,
@@ -352,6 +359,7 @@ fun StudioLiveScreen(
                 else -> {
                     SettingsAutoContent(
                         state = state,
+                        showDeveloperTelemetry = showDeveloperTelemetry,
                         onRunAutoLut = onRunAutoLut,
                         onMethodSelected = onMethodSelected,
                         onLutSizeSelected = onLutSizeSelected,
@@ -434,6 +442,7 @@ private fun StudioLiveTopBar(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                         .clickable(role = Role.Button, onClick = onOpenPhotoSwitcher)
                 ) {
@@ -449,8 +458,9 @@ private fun StudioLiveTopBar(
                     ) {
                         val sourceBmp = state.sourceBitmap
                         if (sourceBmp != null && !sourceBmp.isRecycled) {
+                            val sourceImageBitmap = remember(sourceBmp) { sourceBmp.asImageBitmap() }
                             Image(
-                                bitmap = sourceBmp.asImageBitmap(),
+                                bitmap = sourceImageBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -481,23 +491,25 @@ private fun StudioLiveTopBar(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall, Alignment.CenterHorizontally)
+                ) {
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_orig),
                         style = if (state.viewportMode == StudioViewportMode.ORIG_SPLIT) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.ORIG_SPLIT) }
                     )
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_ab),
                         style = if (state.viewportMode == StudioViewportMode.AB_LUT) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.AB_LUT) }
                     )
                     SzlPillBadge(
                         text = stringResource(R.string.studio_live_mode_matrix),
                         style = if (state.viewportMode == StudioViewportMode.MATRIX_2X2) SzlPillStyle.ACTIVE_PRIMARY else SzlPillStyle.INACTIVE,
-                        enforceMinTouchTarget = false,
                         onClick = { onViewportModeChange(StudioViewportMode.MATRIX_2X2) }
                     )
                 }
@@ -508,7 +520,6 @@ private fun StudioLiveTopBar(
                             text = stringResource(R.string.studio_live_export_btn),
                             style = SzlPillStyle.ACTIVE_PRIMARY,
                             leadingIcon = MaterialTheme.icons.actionExport,
-                            enforceMinTouchTarget = false,
                             onClick = onProceedToExport
                         )
                     }
@@ -517,7 +528,6 @@ private fun StudioLiveTopBar(
                             text = stringResource(R.string.studio_live_swap_btn),
                             style = SzlPillStyle.INACTIVE,
                             leadingIcon = MaterialTheme.icons.actionSwap,
-                            enforceMinTouchTarget = false,
                             onClick = onSwapSlotsAB
                         )
                     }
@@ -525,7 +535,6 @@ private fun StudioLiveTopBar(
                         SzlPillBadge(
                             text = stringResource(R.string.studio_live_sync_zoom_badge, matrixZoom),
                             style = SzlPillStyle.INACTIVE,
-                            enforceMinTouchTarget = false,
                             onClick = onResetMatrixZoom
                         )
                     }
@@ -545,6 +554,7 @@ private fun rememberViewportToastMessage(state: StudioLiveUiState): String? = wh
 @Composable
 private fun LooksLibraryContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onFilmstripTap: (FilmstripLutItem) -> Unit,
     onFilmstripLongPress: (FilmstripLutItem) -> Unit,
     onRemoveFilmstripItem: (FilmstripLutItem) -> Unit,
@@ -579,6 +589,7 @@ private fun LooksLibraryContent(
                 isCacheHit = state.isCacheHit,
                 cacheUsedMb = state.cacheUsedMb,
                 cacheMaxMb = state.cacheMaxMb,
+                showDeveloperTelemetry = showDeveloperTelemetry,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -676,6 +687,7 @@ private fun LooksLibraryContent(
 @Composable
 private fun SettingsAutoContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onRunAutoLut: (AutoLutProfile) -> Unit,
     onMethodSelected: (ColorTransferMethod) -> Unit,
     onLutSizeSelected: (LutSize) -> Unit,
@@ -684,13 +696,15 @@ private fun SettingsAutoContent(
     onSliderChange: (Float, Float, Float, Float, Float, Float, Boolean) -> Unit,
     onSliderChangeFinished: () -> Unit
 ) {
-    val methods = listOf(
-        ColorTransferMethod.LOOK,
-        ColorTransferMethod.HM_MKL_HM,
-        ColorTransferMethod.OKLAB,
-        ColorTransferMethod.AMBIANCE
-    )
-    val orderedSizes = listOf(LutSize.STANDARD, LutSize.HIGH, LutSize.FAST)
+    val methods = remember {
+        listOf(
+            ColorTransferMethod.LOOK,
+            ColorTransferMethod.HM_MKL_HM,
+            ColorTransferMethod.OKLAB,
+            ColorTransferMethod.AMBIANCE
+        )
+    }
+    val orderedSizes = remember { listOf(LutSize.STANDARD, LutSize.HIGH, LutSize.FAST) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -716,6 +730,7 @@ private fun SettingsAutoContent(
                 isCacheHit = state.isCacheHit,
                 cacheUsedMb = state.cacheUsedMb,
                 cacheMaxMb = state.cacheMaxMb,
+                showDeveloperTelemetry = showDeveloperTelemetry,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -768,12 +783,21 @@ private fun SettingsAutoContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(orderedSizes, key = { "sz_${it.name}" }) { size ->
+                        val displayDim = if (size == LutSize.HIGH) 65 else size.size
                         SzlTactileChip(
-                            label = stringResource(R.string.studio_lut_grid_cube_short, size.size),
+                            label = stringResource(R.string.studio_lut_grid_cube_short, displayDim),
                             selected = state.lutSize == size,
                             useMonoFont = true,
                             unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onLutSizeSelected(size) }
+                        )
+                    }
+                    item(key = "sep_lut_space") {
+                        Box(
+                            modifier = Modifier
+                                .width(AppDimens.DividerThickness)
+                                .height(AppDimens.IconNormal)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                         )
                     }
                     items(RgbSpaces.CUBE_SPACES, key = { "spc_${it.key}" }) { space ->
@@ -783,6 +807,14 @@ private fun SettingsAutoContent(
                             selected = isSelected,
                             unselectedContainerColor = MaterialTheme.colorScheme.surface,
                             onClick = { onColorSpaceSelected(space.key) }
+                        )
+                    }
+                    item(key = "sep_space_algo") {
+                        Box(
+                            modifier = Modifier
+                                .width(AppDimens.DividerThickness)
+                                .height(AppDimens.IconNormal)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                         )
                     }
                     items(methods, key = { "meth_${it.key}" }) { method ->
@@ -879,6 +911,7 @@ private fun SettingsAutoContent(
 @Composable
 private fun ZonesContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onAnalyzeZones: () -> Unit,
     onZoneCorrespondenceChanged: (Int, Int) -> Unit,
     onResetZoneCorrespondences: () -> Unit,
@@ -896,8 +929,9 @@ private fun ZonesContent(
         ) {
             val activeMaskBmp = state.zoneMaskBitmap
             if (state.isZoneMaskVisible && activeMaskBmp != null && !activeMaskBmp.isRecycled) {
+                val maskImageBitmap = remember(activeMaskBmp) { activeMaskBmp.asImageBitmap() }
                 Image(
-                    bitmap = activeMaskBmp.asImageBitmap(),
+                    bitmap = maskImageBitmap,
                     contentDescription = stringResource(R.string.zone_inspector_mask_preview),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -920,6 +954,7 @@ private fun ZonesContent(
                     isCacheHit = state.isCacheHit,
                     cacheUsedMb = state.cacheUsedMb,
                     cacheMaxMb = state.cacheMaxMb,
+                    showDeveloperTelemetry = showDeveloperTelemetry,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -992,6 +1027,7 @@ private fun ZonesContent(
 @Composable
 private fun ComparatorAbContent(
     state: StudioLiveUiState,
+    showDeveloperTelemetry: Boolean,
     onKeepSlotA: () -> Unit,
     onKeepSlotB: () -> Unit,
     onFilmstripTap: (FilmstripLutItem) -> Unit,
@@ -1036,6 +1072,7 @@ private fun ComparatorAbContent(
             isCacheHit = state.isCacheHit,
             cacheUsedMb = state.cacheUsedMb,
             cacheMaxMb = state.cacheMaxMb,
+            showDeveloperTelemetry = showDeveloperTelemetry,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -1146,7 +1183,7 @@ private fun ExplorerContent(
                     contentPadding = PaddingValues(bottom = AppDimens.SpacingMedium),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(4) {
+                    items(4, key = { "explorer_skeleton_$it" }) {
                         ExplorerSkeletonCard()
                     }
                 }
@@ -1200,8 +1237,9 @@ private fun ExplorerContent(
                                         .background(placeholderColor)
                                 ) {
                                     if (activeThumb != null && !activeThumb.isRecycled) {
+                                        val thumbImageBitmap = remember(activeThumb) { activeThumb.asImageBitmap() }
                                         Image(
-                                            bitmap = activeThumb.asImageBitmap(),
+                                            bitmap = thumbImageBitmap,
                                             contentDescription = item.title,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop
@@ -1263,16 +1301,15 @@ private fun ExplorerContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = remote.photographerName.ifBlank { remote.photographerUsername },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = TextDecoration.Underline,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Box(
+                                            contentAlignment = Alignment.CenterStart,
                                             modifier = Modifier
                                                 .weight(1f, fill = false)
+                                                .defaultMinSize(
+                                                    minWidth = AppDimens.MinInteractiveTarget,
+                                                    minHeight = AppDimens.MinInteractiveTarget
+                                                )
+                                                .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
                                                 .clickable(role = Role.Button) {
                                                     runCatching {
                                                         context.startActivity(
@@ -1280,28 +1317,48 @@ private fun ExplorerContent(
                                                         )
                                                     }
                                                 }
-                                        )
+                                        ) {
+                                            Text(
+                                                text = remote.photographerName.ifBlank { remote.photographerUsername },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = TextDecoration.Underline,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Text(
                                             text = stringResource(R.string.explorer_photo_on_mid),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = stringResource(R.string.explorer_unsplash_brand),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = TextDecoration.Underline,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            modifier = Modifier.clickable(role = Role.Button) {
-                                                runCatching {
-                                                    context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, Uri.parse(remote.unsplashReferralUri))
-                                                    )
+                                        Box(
+                                            contentAlignment = Alignment.CenterStart,
+                                            modifier = Modifier
+                                                .defaultMinSize(
+                                                    minWidth = AppDimens.MinInteractiveTarget,
+                                                    minHeight = AppDimens.MinInteractiveTarget
+                                                )
+                                                .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
+                                                .clickable(role = Role.Button) {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(remote.unsplashReferralUri))
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        )
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.explorer_unsplash_brand),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = TextDecoration.Underline,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1318,12 +1375,14 @@ private fun StudioLiveBottomTabBar(
     activeTab: StudioLiveTab,
     onTabSelected: (StudioLiveTab) -> Unit
 ) {
-    val tabs = listOf(
-        StudioLiveTab.LOOKS to stringResource(R.string.studio_live_tab_looks),
-        StudioLiveTab.SETTINGS to stringResource(R.string.studio_live_tab_settings),
-        StudioLiveTab.ZONES to stringResource(R.string.studio_live_tab_zones),
-        StudioLiveTab.EXPLORER to stringResource(R.string.studio_live_tab_explorer)
-    )
+    val tabs = remember {
+        listOf(
+            StudioLiveTab.LOOKS to R.string.studio_live_tab_looks,
+            StudioLiveTab.SETTINGS to R.string.studio_live_tab_settings,
+            StudioLiveTab.ZONES to R.string.studio_live_tab_zones,
+            StudioLiveTab.EXPLORER to R.string.studio_live_tab_explorer
+        )
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -1342,7 +1401,8 @@ private fun StudioLiveBottomTabBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { (tab, label) ->
+            tabs.forEach { (tab, labelRes) ->
+                val label = stringResource(labelRes)
                 val isSelected = tab == activeTab
                 Surface(
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
@@ -1358,7 +1418,7 @@ private fun StudioLiveBottomTabBar(
                             text = label,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

@@ -232,16 +232,24 @@ fun StudioLandingMenu(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                text = stringResource(R.string.recent_photos_btn_clear),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
+                                    .defaultMinSize(
+                                        minWidth = AppDimens.MinInteractiveTarget,
+                                        minHeight = AppDimens.MinInteractiveTarget
+                                    )
                                     .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
                                     .clickable(role = Role.Button, onClick = onClearRecentPhotos)
-                                    .padding(horizontal = AppDimens.SpacingExtraSmall, vertical = AppDimens.SpacingMicro)
-                            )
+                                    .padding(horizontal = AppDimens.SpacingExtraSmall)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.recent_photos_btn_clear),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 )
@@ -265,16 +273,24 @@ fun StudioLandingMenu(
                 SzlBlockHeader(
                     title = stringResource(R.string.studio_landing_my_presets),
                     trailing = {
-                        Text(
-                            text = stringResource(R.string.studio_landing_see_all),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .defaultMinSize(
+                                    minWidth = AppDimens.MinInteractiveTarget,
+                                    minHeight = AppDimens.MinInteractiveTarget
+                                )
                                 .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
                                 .clickable(role = Role.Button, onClick = onOpenProfile)
-                                .padding(horizontal = AppDimens.SpacingExtraSmall, vertical = AppDimens.SpacingMicro)
-                        )
+                                .padding(horizontal = AppDimens.SpacingExtraSmall)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.studio_landing_see_all),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 )
 

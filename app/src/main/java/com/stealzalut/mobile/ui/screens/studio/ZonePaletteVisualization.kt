@@ -606,16 +606,22 @@ private fun ZoneInspectorTab(
                             )
                             Spacer(modifier = Modifier.width(AppDimens.SpacingSmall))
                             Text(
-                                text = if (maskMode == "bw") "Masque N&B" else "Masque Couleur", // GUARD_ALLOW
+                                text = stringResource(
+                                    if (maskMode == "bw") R.string.zone_mask_mode_bw else R.string.zone_mask_mode_color
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
+                    val fallbackZoneLabel = stringResource(
+                        R.string.zone_analyzed_fallback,
+                        DEFAULT_ZONE_NAMES.getOrElse(selectedZoneIndex) { "Zone" }
+                    )
                     val changeText = activeLink?.describeChange?.ifEmpty { null }
                         ?: selectedZone.describeZone.ifEmpty { null }
-                        ?: "${DEFAULT_ZONE_NAMES.getOrElse(selectedZoneIndex) { "Zone" }} · Teinte et luminance analysées" // GUARD_ALLOW
+                        ?: fallbackZoneLabel
 
                     Text(
                         text = changeText, // GUARD_ALLOW
@@ -826,21 +832,27 @@ fun StudioZonesPanel(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             border = BorderStroke(AppDimens.BorderMedium, MaterialTheme.colorScheme.primary),
                             modifier = Modifier
+                                .defaultMinSize(
+                                    minWidth = AppDimens.MinInteractiveTarget,
+                                    minHeight = AppDimens.MinInteractiveTarget
+                                )
                                 .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
                                 .clickable(onClick = onOpenExplorer)
                         ) {
-                            Text(
-                                text = stringResource(R.string.studio_zones_explore_cta),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(
-                                    horizontal = AppDimens.SpacingLarge,
-                                    vertical = AppDimens.SpacingSmall
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.studio_zones_explore_cta),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(
+                                        horizontal = AppDimens.SpacingLarge,
+                                        vertical = AppDimens.SpacingSmall
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 } else {
@@ -857,6 +869,7 @@ fun StudioZonesPanel(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                                 .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
                                 .clickable { onZoneSelected(idx) }
                                 .padding(vertical = AppDimens.SpacingMicro),
@@ -869,7 +882,7 @@ fun StudioZonesPanel(
                                     .background(srcColor)
                                     .border(
                                         width = if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin,
-                                        color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                         shape = CircleShape
                                     )
                             )
@@ -910,15 +923,10 @@ fun StudioZonesPanel(
                             }
 
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(AppDimens.ZoneCircleSize)
+                                    .size(AppDimens.MinInteractiveTarget)
                                     .clip(CircleShape)
-                                    .background(tgtColor)
-                                    .border(
-                                        width = if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin,
-                                        color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        shape = CircleShape
-                                    )
                                     .clickable {
                                         if (selectedZoneIndex >= 0 && selectedZoneIndex != idx) {
                                             val srcZoneId = sourceZones.getOrNull(selectedZoneIndex)?.id ?: (selectedZoneIndex + 1)
@@ -928,7 +936,19 @@ fun StudioZonesPanel(
                                             onZoneSelected(idx)
                                         }
                                     }
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(AppDimens.ZoneCircleSize)
+                                        .clip(CircleShape)
+                                        .background(tgtColor)
+                                        .border(
+                                            width = if (isRowSelected) AppDimens.BorderThick else AppDimens.BorderThin,
+                                            color = if (isRowSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape
+                                        )
+                                )
+                            }
                         }
                     }
                 }
@@ -961,7 +981,7 @@ private fun ZoneActionButton(
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         border = if (selected) null else BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .defaultMinSize(minHeight = AppDimens.PillHeightCompact)
+            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
             .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
             .clickable(onClick = onClick)
     ) {

@@ -52,8 +52,8 @@ fun EditorBasicPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = AppDimens.SpacingSmall),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+            .padding(vertical = AppDimens.SpacingMicro),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
     ) {
         when (section) {
             BasicPanelSection.LIGHT -> {

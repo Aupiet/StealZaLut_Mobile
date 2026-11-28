@@ -3,6 +3,7 @@ package com.stealzalut.mobile.ui.screens.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.stealzalut.mobile.ui.theme.icons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -44,8 +43,7 @@ import com.stealzalut.mobile.ui.theme.ColorCardReference
 
 /**
  * Lightroom Classic Color Mixer / TSL Develop Panel.
- * Implements the horizontal 8-color spectral picker with zero vertical scroll,
- * featuring interactive H/S/L pills and a single active tactile slider.
+ * Implements the horizontal 8-color spectral picker with 3 simultaneous H/S/L sliders.
  */
 @Composable
 fun EditorColorMixerPanel(
@@ -55,18 +53,20 @@ fun EditorColorMixerPanel(
 ) {
     val isHsl = colorMixer.mode.equals("hsl", ignoreCase = true)
     var selectedColorIndex by remember { mutableIntStateOf(0) } // 0..7
-    var activeProperty by remember { mutableIntStateOf(0) } // 0 = Hue, 1 = Sat, 2 = Lum, 3 = Range (point color only)
+    var activeProperty by remember { mutableIntStateOf(0) } // Used in Point Color mode
 
-    val spectralColors = listOf(
-        Pair(ColorCardReference.HslRed, R.string.color_red),
-        Pair(ColorCardReference.HslOrange, R.string.color_orange),
-        Pair(ColorCardReference.HslYellow, R.string.color_yellow),
-        Pair(ColorCardReference.HslGreen, R.string.color_green),
-        Pair(ColorCardReference.HslAqua, R.string.color_aqua),
-        Pair(ColorCardReference.HslBlue, R.string.color_blue),
-        Pair(ColorCardReference.HslPurple, R.string.color_purple),
-        Pair(ColorCardReference.HslMagenta, R.string.color_magenta)
-    )
+    val spectralColors = remember {
+        listOf(
+            Pair(ColorCardReference.HslRed, R.string.color_red),
+            Pair(ColorCardReference.HslOrange, R.string.color_orange),
+            Pair(ColorCardReference.HslYellow, R.string.color_yellow),
+            Pair(ColorCardReference.HslGreen, R.string.color_green),
+            Pair(ColorCardReference.HslAqua, R.string.color_aqua),
+            Pair(ColorCardReference.HslBlue, R.string.color_blue),
+            Pair(ColorCardReference.HslPurple, R.string.color_purple),
+            Pair(ColorCardReference.HslMagenta, R.string.color_magenta)
+        )
+    }
 
     fun getCurrentHue(): Float = when (selectedColorIndex) {
         0 -> colorMixer.hueRed
@@ -140,19 +140,6 @@ fun EditorColorMixerPanel(
         }
     }
 
-    fun resetCurrentColor() = onUpdateColorMixer { m ->
-        when (selectedColorIndex) {
-            0 -> m.copy(hueRed = 0f, satRed = 0f, lumRed = 0f)
-            1 -> m.copy(hueOrange = 0f, satOrange = 0f, lumOrange = 0f)
-            2 -> m.copy(hueYellow = 0f, satYellow = 0f, lumYellow = 0f)
-            3 -> m.copy(hueGreen = 0f, satGreen = 0f, lumGreen = 0f)
-            4 -> m.copy(hueAqua = 0f, satAqua = 0f, lumAqua = 0f)
-            5 -> m.copy(hueBlue = 0f, satBlue = 0f, lumBlue = 0f)
-            6 -> m.copy(huePurple = 0f, satPurple = 0f, lumPurple = 0f)
-            else -> m.copy(hueMagenta = 0f, satMagenta = 0f, lumMagenta = 0f)
-        }
-    }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -164,16 +151,19 @@ fun EditorColorMixerPanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(vertical = AppDimens.SpacingMicro),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 spectralColors.forEachIndexed { index, (color, nameRes) ->
                     val isSelected = selectedColorIndex == index
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
+                            .defaultMinSize(
+                                minWidth = AppDimens.MinInteractiveTarget,
+                                minHeight = AppDimens.MinInteractiveTarget
+                            )
                             .clip(CircleShape)
                             .clickable(
                                 role = Role.Tab,
@@ -224,95 +214,29 @@ fun EditorColorMixerPanel(
                 }
             }
 
-            // --- Property Selector Pills: [ Teinte ] [ Saturation ] [ Luminance ] + Reset ---
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val properties = listOf(
-                        Triple(0, R.string.tab_hue, getCurrentHue()),
-                        Triple(1, R.string.tab_sat, getCurrentSat()),
-                        Triple(2, R.string.tab_lum, getCurrentLum())
-                    )
-
-                    properties.forEach { (propIndex, labelRes, propValue) ->
-                        val isSelected = activeProperty == propIndex
-                        Surface(
-                            onClick = { activeProperty = propIndex },
-                            shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                AppDimens.BorderThin,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
-                            ),
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (propValue != 0f) {
-                                    Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(AppDimens.SubTabDotSize)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                IconButton(
-                    onClick = { resetCurrentColor() },
-                    modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionReset,
-                        contentDescription = stringResource(R.string.btn_reset_section),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppDimens.IconSmall)
-                    )
-                }
-            }
-
-            // --- Single Active Slider (Zero Scroll) ---
-            when (activeProperty) {
-                0 -> SzlBipolarSlider(
-                    title = stringResource(R.string.tab_hue),
-                    value = getCurrentHue(),
-                    onValueChange = { updateCurrentHue(it) },
-                    min = -100.0f,
-                    max = 100.0f
-                )
-                1 -> SzlBipolarSlider(
-                    title = stringResource(R.string.tab_sat),
-                    value = getCurrentSat(),
-                    onValueChange = { updateCurrentSat(it) },
-                    min = -100.0f,
-                    max = 100.0f
-                )
-                else -> SzlBipolarSlider(
-                    title = stringResource(R.string.tab_lum),
-                    value = getCurrentLum(),
-                    onValueChange = { updateCurrentLum(it) },
-                    min = -100.0f,
-                    max = 100.0f
-                )
-            }
+            // --- 3 Simultaneous H / S / L Sliders for Selected Color (Figma V10 Screen 29) ---
+            val selectedColorName = stringResource(spectralColors[selectedColorIndex].second)
+            SzlBipolarSlider(
+                title = stringResource(R.string.editor_hsl_hue_color, selectedColorName),
+                value = getCurrentHue(),
+                onValueChange = { updateCurrentHue(it) },
+                min = -100.0f,
+                max = 100.0f
+            )
+            SzlBipolarSlider(
+                title = stringResource(R.string.editor_hsl_sat_color, selectedColorName),
+                value = getCurrentSat(),
+                onValueChange = { updateCurrentSat(it) },
+                min = -100.0f,
+                max = 100.0f
+            )
+            SzlBipolarSlider(
+                title = stringResource(R.string.editor_hsl_lum_color, selectedColorName),
+                value = getCurrentLum(),
+                onValueChange = { updateCurrentLum(it) },
+                min = -100.0f,
+                max = 100.0f
+            )
         } else {
             // --- Point Color Mode (Pipette) ---
             Row(

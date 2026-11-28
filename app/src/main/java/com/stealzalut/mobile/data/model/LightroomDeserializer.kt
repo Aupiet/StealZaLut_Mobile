@@ -238,7 +238,8 @@ object LightroomDeserializer {
                 top = cropObj.optDouble("top", 0.0).toFloat(),
                 right = cropObj.optDouble("right", 1.0).toFloat(),
                 bottom = cropObj.optDouble("bottom", 1.0).toFloat(),
-                angle = cropObj.optDouble("angle", 0.0).toFloat()
+                angle = cropObj.optDouble("angle", 0.0).toFloat(),
+                flipHorizontal = cropObj.optBoolean("flip_horizontal", false)
             )
         } catch (_: Exception) {
             CropRegion()

@@ -36,7 +36,7 @@ enum class AppDestination(
     ),
     PROFILE(
         route = "profile",
-        labelRes = R.string.nav_profile,
+        labelRes = R.string.library_title,
         titleRes = R.string.profile_header_title,
         subtitleRes = R.string.dest_subtitle_profile,
         iconProvider = { it.navProfile }

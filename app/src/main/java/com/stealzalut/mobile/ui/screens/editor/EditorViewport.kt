@@ -9,12 +9,15 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +49,7 @@ import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationExceptio
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
@@ -58,6 +62,7 @@ import com.stealzalut.mobile.ui.theme.ColorCardReference
 import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.theme.icons
 import com.stealzalut.mobile.ui.theme.szlColors
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -78,6 +83,7 @@ fun EditorViewport(
     onReEditLutInStudio: () -> Unit = {},
     gpuDeltas: GpuPreviewDeltas = GpuPreviewDeltas(),
     cropAngle: Float = 0f,
+    cropFlipHorizontal: Boolean = false,
     isHistogramExpanded: Boolean = false,
     onToggleHistogram: () -> Unit = {},
     isComputingAutoEdit: Boolean = false,
@@ -177,8 +183,9 @@ fun EditorViewport(
                     .clip(RoundedCornerShape(AppDimens.CornerRadiusLarge)),
                 contentAlignment = Alignment.Center
             ) {
+                val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                 Image(
-                    bitmap = bmp.asImageBitmap(),
+                    bitmap = imageBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     colorFilter = gpuPreviewState.colorFilter,
@@ -186,7 +193,7 @@ fun EditorViewport(
                         .fillMaxSize()
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusLarge))
                         .graphicsLayer {
-                            scaleX = scale
+                            scaleX = if (cropFlipHorizontal) -scale else scale
                             scaleY = scale
                             translationX = offsetX
                             translationY = offsetY
@@ -201,24 +208,10 @@ fun EditorViewport(
             }
         }
 
-        // Top-Start: Floating RGB Histogram (when toggled)
-        AnimatedVisibility(
-            visible = isHistogramExpanded && showLutPill,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(AppDimens.SpacingSmall)
-        ) {
-            SzlRgbHistogram(
-                bitmap = previewBitmap ?: sourceBitmap,
-                isEnlarged = isHistogramEnlarged,
-                onClick = { isHistogramEnlarged = !isHistogramEnlarged }
-            )
-        }
-
-        // Top-End: Compact Histogram / Copy / Paste Utility Pill
+        // Top-Start: Zoom Badge (1.0x, tap to reset when zoomed)
         if (showLutPill) {
+            val isZoomed = scale > 1.01f
+            val zoomLabel = String.format(Locale.US, "%.1fx", scale)
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.szlColors.overlayOnImage,
@@ -227,45 +220,105 @@ fun EditorViewport(
                     ColorCardReference.WhiteStep.copy(alpha = 0.14f)
                 ),
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopStart)
                     .padding(AppDimens.SpacingSmall)
+                    .clip(CircleShape)
+                    .then(
+                        if (isZoomed) {
+                            Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.editor_zoom_badge_desc)
+                            ) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onToggleHistogram,
-                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                    ) {
-                        Icon(
-                            imageVector = MaterialTheme.icons.statusHistogram,
-                            contentDescription = stringResource(R.string.section_histogram),
-                            tint = if (isHistogramExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.szlColors.onOverlayOnImage,
-                            modifier = Modifier.size(AppDimens.IconSmall)
-                        )
-                    }
-                    IconButton(
-                        onClick = onCopySettings,
-                        modifier = Modifier.size(AppDimens.MinInteractiveTarget)
-                    ) {
-                        Icon(
-                            imageVector = MaterialTheme.icons.actionDuplicate,
-                            contentDescription = stringResource(R.string.action_copy_settings),
-                            tint = MaterialTheme.szlColors.onOverlayOnImage,
-                            modifier = Modifier.size(AppDimens.IconSmall)
-                        )
-                    }
-                    if (hasCopiedSettings) {
+                Text(
+                    text = zoomLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = monoFont,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isZoomed) MaterialTheme.colorScheme.primary else MaterialTheme.szlColors.onOverlayOnImage,
+                    maxLines = 1,
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.SpacingMedium,
+                        vertical = AppDimens.SpacingExtraSmall
+                    )
+                )
+            }
+        }
+
+        // Top-End: Utility Pill + Floating RGB Histogram stacked cleanly on TopEnd
+        if (showLutPill) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppDimens.SpacingSmall),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingExtraSmall)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.szlColors.overlayOnImage,
+                    border = BorderStroke(
+                        AppDimens.BorderThin,
+                        ColorCardReference.WhiteStep.copy(alpha = 0.14f)
+                    )
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
-                            onClick = onPasteSettings,
+                            onClick = onToggleHistogram,
                             modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                         ) {
                             Icon(
-                                imageVector = MaterialTheme.icons.actionImport,
-                                contentDescription = stringResource(R.string.action_paste_settings),
-                                tint = MaterialTheme.colorScheme.primary,
+                                imageVector = MaterialTheme.icons.statusHistogram,
+                                contentDescription = stringResource(R.string.section_histogram),
+                                tint = if (isHistogramExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.szlColors.onOverlayOnImage,
                                 modifier = Modifier.size(AppDimens.IconSmall)
                             )
                         }
+                        IconButton(
+                            onClick = onCopySettings,
+                            modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                        ) {
+                            Icon(
+                                imageVector = MaterialTheme.icons.actionDuplicate,
+                                contentDescription = stringResource(R.string.action_copy_settings),
+                                tint = MaterialTheme.szlColors.onOverlayOnImage,
+                                modifier = Modifier.size(AppDimens.IconSmall)
+                            )
+                        }
+                        if (hasCopiedSettings) {
+                            IconButton(
+                                onClick = onPasteSettings,
+                                modifier = Modifier.size(AppDimens.MinInteractiveTarget)
+                            ) {
+                                Icon(
+                                    imageVector = MaterialTheme.icons.actionImport,
+                                    contentDescription = stringResource(R.string.action_paste_settings),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(AppDimens.IconSmall)
+                                )
+                            }
+                        }
                     }
+                }
+
+                AnimatedVisibility(
+                    visible = isHistogramExpanded,
+                    enter = fadeIn() + scaleIn(),
+                    exit = fadeOut() + scaleOut()
+                ) {
+                    SzlRgbHistogram(
+                        bitmap = previewBitmap ?: sourceBitmap,
+                        isEnlarged = isHistogramEnlarged,
+                        onClick = { isHistogramEnlarged = !isHistogramEnlarged }
+                    )
                 }
             }
         }
@@ -278,8 +331,8 @@ fun EditorViewport(
             )
         }
 
-        // Bottom-Start: Interactive LUT -> Studio Pill
-        if (showLutPill && !isHoldingCompare) {
+        // Bottom Bar: Aligned LUT -> Studio Pill (Start) + Interactive Hold-to-Compare Pill (End)
+        if (showLutPill) {
             val pct = (lutIntensity * 100f).roundToInt().coerceIn(0, 100)
             val lutLabel = if (!lutName.isNullOrBlank()) {
                 stringResource(R.string.editor_lut_pill_format, lutName, pct)
@@ -292,92 +345,119 @@ fun EditorViewport(
                 else -> MaterialTheme.colorScheme.primary
             }
 
-            Surface(
-                onClick = onReEditLutInStudio,
-                shape = CircleShape,
-                color = MaterialTheme.szlColors.overlayOnImage,
-                border = BorderStroke(
-                    AppDimens.BorderThin,
-                    ColorCardReference.WhiteStep.copy(alpha = 0.16f)
-                ),
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(AppDimens.SpacingSmall)
-                    .minimumInteractiveComponentSize()
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(AppDimens.SpacingSmall),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = AppDimens.SpacingLarge,
-                        vertical = AppDimens.SpacingSmall
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
-                ) {
-                    Box(
+                if (!isHoldingCompare) {
+                    Surface(
+                        onClick = onReEditLutInStudio,
+                        shape = CircleShape,
+                        color = MaterialTheme.szlColors.overlayOnImage,
+                        border = BorderStroke(
+                            AppDimens.BorderThin,
+                            ColorCardReference.WhiteStep.copy(alpha = 0.16f)
+                        ),
                         modifier = Modifier
-                            .size(AppDimens.SubTabDotSize)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                    Text(
-                        text = lutLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = monoFont,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.szlColors.onOverlayOnImage,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "|", // GUARD_ALLOW
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.szlColors.onOverlayOnImage.copy(alpha = 0.5f)
-                    )
-                    Text(
-                        text = stringResource(R.string.editor_lut_studio_cta),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(AppDimens.IconMicro)
-                    )
+                            .weight(1f, fill = false)
+                            .minimumInteractiveComponentSize()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = AppDimens.SpacingLarge,
+                                vertical = AppDimens.SpacingSmall
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(AppDimens.SubTabDotSize)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                            Text(
+                                text = lutLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = monoFont,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.szlColors.onOverlayOnImage,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "|", // GUARD_ALLOW
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.szlColors.onOverlayOnImage.copy(alpha = 0.5f)
+                            )
+                            Text(
+                                text = stringResource(R.string.editor_lut_studio_cta),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Icon(
+                                imageVector = MaterialTheme.icons.actionChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(AppDimens.IconMicro)
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(AppDimens.SpacingMicro))
                 }
-            }
 
-            // Bottom-End: Subtle hold-to-compare hint pill
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.szlColors.overlayOnImage,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(AppDimens.SpacingSmall)
-            ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = AppDimens.SpacingMedium,
-                        vertical = AppDimens.SpacingExtraSmall
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
+                // Bottom-End: Interactive Hold-to-Compare pill
+                Surface(
+                    shape = CircleShape,
+                    color = if (isHoldingCompare) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.szlColors.overlayOnImage,
+                    border = if (isHoldingCompare) {
+                        BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.primary)
+                    } else {
+                        null
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                isHoldingCompare = true
+                                try {
+                                    waitForUpOrCancellation()
+                                } finally {
+                                    isHoldingCompare = false
+                                }
+                            }
+                        }
                 ) {
-                    Icon(
-                        imageVector = MaterialTheme.icons.actionCompare,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppDimens.IconMicro),
-                        tint = MaterialTheme.szlColors.onOverlayOnImage
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
-                    Text(
-                        text = stringResource(R.string.editor_hold_compare),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.szlColors.onOverlayOnImage,
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = AppDimens.SpacingMedium,
+                            vertical = AppDimens.SpacingExtraSmall
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = MaterialTheme.icons.actionCompare,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconMicro),
+                            tint = if (isHoldingCompare) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.szlColors.onOverlayOnImage
+                        )
+                        Spacer(modifier = Modifier.width(AppDimens.SpacingExtraSmall))
+                        Text(
+                            text = stringResource(R.string.editor_hold_compare),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isHoldingCompare) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.szlColors.onOverlayOnImage,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

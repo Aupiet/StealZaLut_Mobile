@@ -106,7 +106,8 @@ fun DoubleViewComparison(
     slotAIntensity: Float = 1.0f,
     isCacheHit: Boolean = false,
     cacheUsedMb: Int = 0,
-    cacheMaxMb: Int = 32
+    cacheMaxMb: Int = 32,
+    showDeveloperTelemetry: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -159,7 +160,7 @@ fun DoubleViewComparison(
                         }
                     }
 
-                    if (executionTimeMs != null) {
+                    if (showDeveloperTelemetry && executionTimeMs != null) {
                         Surface(
                             shape = RoundedCornerShape(AppDimens.CornerRadiusSmall),
                             color = MaterialTheme.colorScheme.tertiaryContainer
@@ -266,8 +267,9 @@ fun DoubleViewComparison(
                             }
                         }
                 ) {
+                    val baseImageBitmap = remember(activeBaseBitmap) { activeBaseBitmap.asImageBitmap() }
                     Image(
-                        bitmap = activeBaseBitmap.asImageBitmap(),
+                        bitmap = baseImageBitmap,
                         contentDescription = stringResource(R.string.comparison_original_label),
                         modifier = Modifier
                             .fillMaxSize()
@@ -280,8 +282,9 @@ fun DoubleViewComparison(
                         contentScale = ContentScale.Fit
                     )
                     if (leftOverlayBitmap != null && !leftOverlayBitmap.isRecycled) {
+                        val leftImageBitmap = remember(leftOverlayBitmap) { leftOverlayBitmap.asImageBitmap() }
                         Image(
-                            bitmap = leftOverlayBitmap.asImageBitmap(),
+                            bitmap = leftImageBitmap,
                             contentDescription = stringResource(R.string.comparison_original_label),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -359,7 +362,7 @@ fun DoubleViewComparison(
                                 .align(Alignment.TopEnd)
                                 .padding(AppDimens.SpacingStandard)
                         )
-                    } else if (!showHeaderBar && isCacheHit) {
+                    } else if (showDeveloperTelemetry && !showHeaderBar && isCacheHit) {
                         SzlPillBadge(
                             text = stringResource(R.string.studio_live_cache_hd_badge, cacheUsedMb, cacheMaxMb),
                             style = SzlPillStyle.SUCCESS_OUTLINE,
@@ -390,7 +393,7 @@ fun DoubleViewComparison(
                                 .padding(AppDimens.SpacingStandard)
                         )
 
-                        val afterText = if (!showHeaderBar && executionTimeMs != null) {
+                        val afterText = if (showDeveloperTelemetry && !showHeaderBar && executionTimeMs != null) {
                             if (currentLodTier == LodTier.LOD_2_HD) {
                                 stringResource(R.string.studio_live_badge_hd_ms, executionTimeMs)
                             } else {
@@ -622,8 +625,9 @@ private fun GpuBlendedImage(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         if (sourceBitmap != null && !sourceBitmap.isRecycled) {
+            val sourceImageBitmap = remember(sourceBitmap) { sourceBitmap.asImageBitmap() }
             Image(
-                bitmap = sourceBitmap.asImageBitmap(),
+                bitmap = sourceImageBitmap,
                 contentDescription = contentDescription,
                 modifier = Modifier
                     .fillMaxSize()
@@ -637,8 +641,9 @@ private fun GpuBlendedImage(
             )
         }
         if (transferredBitmap != null && !transferredBitmap.isRecycled && transferredBitmap !== sourceBitmap) {
+            val transferredImageBitmap = remember(transferredBitmap) { transferredBitmap.asImageBitmap() }
             Image(
-                bitmap = transferredBitmap.asImageBitmap(),
+                bitmap = transferredImageBitmap,
                 contentDescription = contentDescription,
                 modifier = Modifier
                     .fillMaxSize()

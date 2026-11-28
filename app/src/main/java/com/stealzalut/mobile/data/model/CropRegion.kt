@@ -13,10 +13,11 @@ data class CropRegion(
     val top: Float = 0.0f,
     val right: Float = 1.0f,
     val bottom: Float = 1.0f,
-    val angle: Float = 0.0f
+    val angle: Float = 0.0f,
+    val flipHorizontal: Boolean = false
 ) {
     val isDefault: Boolean
-        get() = left == 0.0f && top == 0.0f && right == 1.0f && bottom == 1.0f && angle == 0.0f
+        get() = left == 0.0f && top == 0.0f && right == 1.0f && bottom == 1.0f && angle == 0.0f && !flipHorizontal
 
     val hasCrop: Boolean
         get() = !isDefault

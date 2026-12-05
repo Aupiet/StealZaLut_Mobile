@@ -1,6 +1,8 @@
 package com.stealzalut.mobile.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -33,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,19 +84,41 @@ fun SzlScreenTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    showBottomDivider: Boolean = false,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     val titleFont = LocalFontSpec.current.title
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (!subtitle.isNullOrBlank()) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
-            ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = AppDimens.TopAppBarHeight),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!subtitle.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontFamily = titleFont,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
@@ -101,32 +126,36 @@ fun SzlScreenTopBar(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
-        } else {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = titleFont,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            if (trailingAction != null) {
+                trailingAction()
+            }
         }
-        if (trailingAction != null) {
-            trailingAction()
-        }
+        SzlScrollHairlineDivider(visible = showBottomDivider)
     }
+}
+
+/**
+ * Subtle hairline divider anchored under pinned headers when the scrolled content moves underneath.
+ */
+@Composable
+fun SzlScrollHairlineDivider(
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (visible) AppConstants.OPACITY_DIVIDER_PROMINENT else 0f,
+        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_FAST_MS),
+        label = "scrollDividerAlpha" // GUARD_ALLOW
+    )
+    HorizontalDivider(
+        modifier = modifier.fillMaxWidth(),
+        thickness = AppDimens.DividerThickness,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha)
+    )
 }
 
 /**

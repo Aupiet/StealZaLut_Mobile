@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,7 @@ import com.stealzalut.mobile.ui.components.SzlActionRow
 import com.stealzalut.mobile.ui.components.SzlBlockCard
 import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
 import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlScrollHairlineDivider
 import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.theme.RoundedSzlIconSet
 import com.stealzalut.mobile.ui.theme.icons
@@ -91,6 +94,9 @@ fun FeatureGuideScreen(
                 )
             }
 
+            val listState = rememberLazyListState()
+            val isScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -109,7 +115,7 @@ fun FeatureGuideScreen(
                     },
                     modifier = Modifier.padding(
                         horizontal = AppDimens.SpacingSpacious,
-                        vertical = AppDimens.SpacingSmall
+                        vertical = AppDimens.SpacingMedium
                     )
                 )
 
@@ -167,10 +173,12 @@ fun FeatureGuideScreen(
                     }
                 }
 
+                SzlScrollHairlineDivider(visible = isScrolled)
                 Spacer(modifier = Modifier.height(AppDimens.SpacingSmall))
 
                 // Tools List
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -213,6 +221,8 @@ private fun FeatureGuideDetailView(
     modifier: Modifier = Modifier
 ) {
     val icons = MaterialTheme.icons
+    val detailScrollState = rememberScrollState()
+    val isScrolled by remember { derivedStateOf { detailScrollState.canScrollBackward } }
 
     Column(
         modifier = modifier
@@ -223,6 +233,7 @@ private fun FeatureGuideDetailView(
         // Detail Header Bar
         SzlScreenTopBar(
             title = stringResource(item.titleRes),
+            showBottomDivider = isScrolled,
             trailingAction = {
                 SzlHeaderPillButton(
                     label = stringResource(R.string.guide_back),
@@ -232,7 +243,7 @@ private fun FeatureGuideDetailView(
             },
             modifier = Modifier.padding(
                 horizontal = AppDimens.SpacingSpacious,
-                vertical = AppDimens.SpacingSmall
+                vertical = AppDimens.SpacingMedium
             )
         )
 
@@ -241,7 +252,7 @@ private fun FeatureGuideDetailView(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailScrollState)
                 .padding(horizontal = AppDimens.SpacingSpacious)
         ) {
             // Reference Photo Showcase (for Style Transfer & 3D LUT Generation)

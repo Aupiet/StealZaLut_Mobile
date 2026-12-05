@@ -43,6 +43,9 @@ object AppConstants {
     const val DEBOUNCE_METHOD_SWITCH_MS: Long = 150L
     const val COMPUTE_STAGE_DELAY_MS: Long = 400L
     const val SNACKBAR_MESSAGE_RESET_DELAY_MS: Long = 3000L
+    const val ANIM_DURATION_FAST_MS: Int = 150
+    const val ANIM_DURATION_STANDARD_MS: Int = 180
+    const val ANIM_DURATION_MEDIUM_MS: Int = 200
 
     // --- Image Processing & Dimensions ---
     const val PRESET_THUMBNAIL_MAX_DIMENSION: Int = 256
@@ -71,6 +74,7 @@ object AppConstants {
     const val OPACITY_DISABLED_LABEL: Float = 0.4f
     const val OPACITY_DISABLED_CONTAINER: Float = 0.35f
     const val OPACITY_DIVIDER: Float = 0.12f
+    const val OPACITY_DIVIDER_PROMINENT: Float = 0.24f
 
     // --- Stepper Funnel Steps ---
     const val STEP_1_SOURCE: Int = 1

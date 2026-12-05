@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +66,7 @@ import com.stealzalut.mobile.ui.components.SzlEmptyState
 import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
 import com.stealzalut.mobile.ui.components.SzlMediaCard
 import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlScrollHairlineDivider
 import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.navigation.AppDestination
 import com.stealzalut.mobile.ui.screens.profile.ProfilePhotoCarouselDialog
@@ -178,6 +181,14 @@ fun ProfileScreenContent(
 ) {
     val clampedTab = selectedTab.coerceIn(0, 1)
     var actionSheetPreset by remember { mutableStateOf<ColorimetryPreset?>(null) }
+    val galleryGridState = rememberLazyGridState()
+    val presetsGridState = rememberLazyGridState()
+    val isScrolled by remember(clampedTab) {
+        derivedStateOf {
+            if (clampedTab == 0) galleryGridState.canScrollBackward
+            else presetsGridState.canScrollBackward
+        }
+    }
 
     actionSheetPreset?.let { preset ->
         SzlBottomSheetContainer(
@@ -279,6 +290,7 @@ fun ProfileScreenContent(
         }
 
         // --- Tab Content ---
+        SzlScrollHairlineDivider(visible = isScrolled)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -299,6 +311,7 @@ fun ProfileScreenContent(
                     )
                 } else {
                     LazyVerticalGrid(
+                        state = galleryGridState,
                         columns = GridCells.Fixed(3),
                         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
@@ -325,6 +338,7 @@ fun ProfileScreenContent(
                     )
                 } else {
                     LazyVerticalGrid(
+                        state = presetsGridState,
                         columns = GridCells.Fixed(2),
                         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),

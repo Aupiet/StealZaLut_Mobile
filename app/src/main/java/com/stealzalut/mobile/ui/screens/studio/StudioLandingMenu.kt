@@ -31,6 +31,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,19 +87,24 @@ fun StudioLandingMenu(
         if (uri != null) onImageSelected(uri)
     }
 
+    val scrollState = rememberScrollState()
+    val isScrolled by remember { derivedStateOf { scrollState.canScrollBackward } }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingMedium),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
     ) {
-        // --- Header ---
+        // --- Pinned Header ---
         SzlScreenTopBar(
             title = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.studio_landing_brand_subtitle),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
             trailingAction = {
                 SzlHeaderPillButton(
                     label = stringResource(R.string.studio_landing_guide_btn),
@@ -105,7 +113,15 @@ fun StudioLandingMenu(
             }
         )
 
-        // --- Hero Card ---
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingMedium),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
+        ) {
+            // --- Hero Card ---
         SzlBlockCard(
             borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE),
             contentPadding = AppDimens.SpacingSpacious,
@@ -322,6 +338,7 @@ fun StudioLandingMenu(
                     }
                 }
             }
+        }
         }
     }
 }

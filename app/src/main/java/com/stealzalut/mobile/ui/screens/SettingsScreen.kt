@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,10 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
@@ -207,14 +209,39 @@ fun SettingsScreenContent(
     }
     val versionLabel = "v$versionName"
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    val listState = rememberLazyListState()
+    val isScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
     ) {
+        // --- Pinned Top Header: Réglages + Guide pill ---
+        SzlScreenTopBar(
+            title = stringResource(R.string.nav_settings),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
+            trailingAction = {
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.settings_btn_guide),
+                    onClick = onNavigateToGuide,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+        )
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
+                .fillMaxWidth()
+                .weight(1f)
                 .navigationBarsPadding(),
             contentPadding = PaddingValues(
                 start = AppDimens.SpacingSpacious,
@@ -224,22 +251,6 @@ fun SettingsScreenContent(
             ),
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingStandard)
         ) {
-            // --- Top Header: Réglages + Guide pill ---
-            item(key = "settings_header") {
-                SzlScreenTopBar(
-                    title = stringResource(R.string.nav_settings),
-                    trailingAction = {
-                        SzlHeaderPillButton(
-                            label = stringResource(R.string.settings_btn_guide),
-                            onClick = onNavigateToGuide,
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant
-                        )
-                    }
-                )
-            }
-
             // --- Bloc 1: Thème UI Carousel + "+ Depuis LUT" ---
             item(key = "settings_bloc_theme") {
                 SzlBlockCard {

@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
@@ -135,9 +136,14 @@ fun SavePresetDialog(
                 },
                 enabled = !isSubmitted && name.isNotBlank(),
                 modifier = Modifier.defaultMinSize(minHeight = AppDimens.MinTouchTarget),
-                shape = RoundedCornerShape(AppDimens.CornerRadiusMedium)
+                shape = RoundedCornerShape(AppDimens.CornerRadiusCard)
             ) {
-                Text(stringResource(R.string.dialog_btn_save))
+                Text(
+                    text = stringResource(R.string.dialog_btn_save),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         },
         dismissButton = {

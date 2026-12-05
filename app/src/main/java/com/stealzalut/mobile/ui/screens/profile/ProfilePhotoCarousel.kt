@@ -2,6 +2,9 @@ package com.stealzalut.mobile.ui.screens.profile
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +51,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.stealzalut.engine.analysis.LocalColorAnalyzer
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.core.image.SampledBitmapLoader
 import com.stealzalut.mobile.data.model.SavedGradedImage
@@ -152,7 +156,9 @@ fun ProfilePhotoCarouselContent(
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = monoFont,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
             SzlHeaderPillButton(
                 label = stringResource(R.string.carousel_delete),
@@ -268,6 +274,7 @@ fun ProfilePhotoCarouselContent(
                                 fontFamily = monoFont,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = AppDimens.SpacingNormal, vertical = AppDimens.SpacingExtraSmall)
                             )
                         }
@@ -360,12 +367,22 @@ fun ProfilePhotoCarouselContent(
                 ) {
                     for (dotIndex in startIdx until endIdx) {
                         val active = dotIndex == pagerState.currentPage
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) AppDimens.CarouselDotActiveWidth else AppDimens.DotIndicatorSize,
+                            animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                            label = "carouselDotWidth"
+                        )
+                        val dotColor by animateColorAsState(
+                            targetValue = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                            label = "carouselDotColor"
+                        )
                         Box(
                             modifier = Modifier
                                 .height(AppDimens.DotIndicatorSize)
-                                .width(if (active) AppDimens.CarouselDotActiveWidth else AppDimens.DotIndicatorSize)
+                                .width(dotWidth)
                                 .clip(CircleShape)
-                                .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                .background(dotColor)
                         )
                     }
                 }

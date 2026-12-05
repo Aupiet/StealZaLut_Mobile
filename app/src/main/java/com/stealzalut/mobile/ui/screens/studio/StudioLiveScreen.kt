@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -478,7 +480,9 @@ private fun StudioLiveTopBar(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Icon(
                             imageVector = MaterialTheme.icons.statusArrowDropDown,
@@ -623,7 +627,9 @@ private fun LooksLibraryContent(
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingNormal)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1257,6 +1263,7 @@ private fun ExplorerContent(
                                             fontWeight = FontWeight.Bold,
                                             color = badgeColor,
                                             maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(
                                                 horizontal = AppDimens.SpacingSmall,
                                                 vertical = AppDimens.SpacingMicro
@@ -1403,9 +1410,19 @@ private fun StudioLiveBottomTabBar(
             tabs.forEach { (tab, labelRes) ->
                 val label = stringResource(labelRes)
                 val isSelected = tab == activeTab
+                val tabBgColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_FAST_MS),
+                    label = "studioTabBg"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_FAST_MS),
+                    label = "studioTabText"
+                )
                 Surface(
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = tabBgColor,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -1417,8 +1434,9 @@ private fun StudioLiveBottomTabBar(
                             text = label,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tabTextColor,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

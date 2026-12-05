@@ -74,7 +74,8 @@ object AppConstants {
     const val OPACITY_DISABLED_LABEL: Float = 0.4f
     const val OPACITY_DISABLED_CONTAINER: Float = 0.35f
     const val OPACITY_DIVIDER: Float = 0.12f
-    const val OPACITY_DIVIDER_PROMINENT: Float = 0.24f
+    const val OPACITY_DIVIDER_PROMINENT: Float = 0.25f
+    const val OPACITY_NAV_INDICATOR: Float = 0.18f
 
     // --- Stepper Funnel Steps ---
     const val STEP_1_SOURCE: Int = 1

@@ -1,5 +1,11 @@
 package com.stealzalut.mobile.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.data.model.ColorTransferMethod
@@ -75,7 +82,13 @@ fun ExportOptionsBottomSheet(
             }
         }
 
-        if (settings.exportFormat.equals("JPEG", ignoreCase = true)) {
+        AnimatedVisibility(
+            visible = settings.exportFormat.equals("JPEG", ignoreCase = true),
+            enter = fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS)) +
+                expandVertically(tween(AppConstants.ANIM_DURATION_STANDARD_MS)),
+            exit = fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)) +
+                shrinkVertically(tween(AppConstants.ANIM_DURATION_FAST_MS))
+        ) {
             SzlSlider(
                 title = stringResource(R.string.settings_row_quality),
                 value = (settings.exportQuality / 100f).coerceIn(0.70f, 1.0f),

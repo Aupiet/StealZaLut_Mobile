@@ -1,6 +1,7 @@
 package com.stealzalut.mobile.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -284,11 +285,20 @@ fun SzlTactileChip(
     horizontalPadding: Dp = AppDimens.SpacingLarge
 ) {
     val monoFont = LocalFontSpec.current.mono
-    val contentTint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val animatedContainerColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else unselectedContainerColor,
+        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+        label = "chipContainer"
+    )
+    val animatedContentTint by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+        label = "chipContent"
+    )
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-        color = if (selected) MaterialTheme.colorScheme.primary else unselectedContainerColor,
+        color = animatedContainerColor,
         border = if (!selected && showBorderWhenUnselected) {
             BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant)
         } else {
@@ -308,7 +318,7 @@ fun SzlTactileChip(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = contentTint,
+                    tint = animatedContentTint,
                     modifier = Modifier.size(AppDimens.IconMicro)
                 )
             }
@@ -317,7 +327,7 @@ fun SzlTactileChip(
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = if (useMonoFont) monoFont else null,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = contentTint,
+                color = animatedContentTint,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -351,11 +361,21 @@ fun SzlActionRow(
         selected -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val animatedContainerColor by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+        label = "actionRowContainer"
+    )
+    val animatedBorderColor by animateColorAsState(
+        targetValue = borderColor,
+        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+        label = "actionRowBorder"
+    )
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-        color = containerColor,
-        border = BorderStroke(AppDimens.BorderThin, borderColor),
+        color = animatedContainerColor,
+        border = BorderStroke(AppDimens.BorderThin, animatedBorderColor),
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = AppDimens.SettingsRowMinHeight)
@@ -622,7 +642,7 @@ fun SzlThemePreviewCard(
                 Button(
                     onClick = onApplyClick,
                     enabled = !isActive,
-                    shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
+                    shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
@@ -631,7 +651,7 @@ fun SzlThemePreviewCard(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = AppDimens.ButtonHeightCompact)
+                        .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                 ) {
                     if (isActive) {
                         Icon(
@@ -646,6 +666,7 @@ fun SzlThemePreviewCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -967,7 +988,7 @@ fun SzlSubTabBar(
                 onClick = onToggleMuted,
                 shape = CircleShape,
                 color = statusBg,
-                border = BorderStroke(AppDimens.BorderThin, statusTint.copy(alpha = 0.55f)),
+                border = BorderStroke(AppDimens.BorderThin, statusTint.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)),
                 modifier = Modifier.minimumInteractiveComponentSize()
             ) {
                 Row(
@@ -1023,14 +1044,14 @@ fun SzlSubTabBar(
                     Icon(
                         imageVector = MaterialTheme.icons.actionReset,
                         contentDescription = null,
-                        tint = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        tint = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL),
                         modifier = Modifier.size(AppDimens.IconMicro)
                     )
                     Text(
                         text = stringResource(R.string.editor_btn_reset),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        color = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL),
                         maxLines = 1,
                         softWrap = false
                     )

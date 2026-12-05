@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.ui.navigation.AppDestination
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
@@ -222,7 +223,7 @@ fun MainColorGradingScreen(
                 androidx.compose.foundation.layout.Column {
                     androidx.compose.material3.HorizontalDivider(
                         thickness = AppDimens.DividerThickness,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_DIVIDER_PROMINENT)
                     )
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
@@ -248,6 +249,7 @@ fun MainColorGradingScreen(
                                         text = label,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -255,7 +257,7 @@ fun MainColorGradingScreen(
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_NAV_INDICATOR),
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -278,13 +280,15 @@ fun MainColorGradingScreen(
                                         text = label,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        fontWeight = if (showMaintenanceMonitor) FontWeight.Bold else FontWeight.Normal
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = AppConstants.OPACITY_NAV_INDICATOR),
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

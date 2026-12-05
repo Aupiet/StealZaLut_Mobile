@@ -249,7 +249,9 @@ fun StudioLandingMenu(
                             Text(
                                 text = stringResource(R.string.studio_landing_recent_count, recentPhotos.size),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -266,7 +268,9 @@ fun StudioLandingMenu(
                                     text = stringResource(R.string.recent_photos_btn_clear),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -307,7 +311,9 @@ fun StudioLandingMenu(
                                 text = stringResource(R.string.studio_landing_see_all),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

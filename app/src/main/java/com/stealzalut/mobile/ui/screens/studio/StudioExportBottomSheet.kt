@@ -220,7 +220,7 @@ fun StudioExportSheetContent(
         Button(
             onClick = onExportPhotoHd,
             enabled = !state.isExportingImage,
-            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (state.isGradedImageSaved) MaterialTheme.szlColors.success else MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -252,6 +252,7 @@ fun StudioExportSheetContent(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -350,7 +351,7 @@ fun StudioExportSheetContent(
             OutlinedButton(
                 onClick = onSavePreset,
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -368,6 +369,7 @@ fun StudioExportSheetContent(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -375,7 +377,7 @@ fun StudioExportSheetContent(
             OutlinedButton(
                 onClick = onChangePhoto,
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -393,6 +395,7 @@ fun StudioExportSheetContent(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }

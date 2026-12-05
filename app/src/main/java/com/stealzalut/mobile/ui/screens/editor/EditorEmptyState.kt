@@ -1,6 +1,12 @@
 package com.stealzalut.mobile.ui.screens.editor
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.data.model.EditorProject
@@ -248,7 +255,13 @@ fun EditorEmptyState(
                     )
                 }
 
-                if (recentPhotos.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = recentPhotos.isNotEmpty(),
+                    enter = fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS)) +
+                        expandVertically(tween(AppConstants.ANIM_DURATION_STANDARD_MS)),
+                    exit = fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)) +
+                        shrinkVertically(tween(AppConstants.ANIM_DURATION_FAST_MS))
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)) {
                         SzlBlockHeader(title = stringResource(R.string.editor_recents_cache_7d))
                         SzlRecentPhotosStrip(
@@ -275,6 +288,8 @@ fun EditorEmptyState(
                             fontFamily = monoFont,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(
                                 horizontal = AppDimens.SpacingMedium,
                                 vertical = AppDimens.SpacingMicro

@@ -12,11 +12,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,7 +73,10 @@ fun FeatureGuideScreen(
     val context = LocalContext.current
     val icons = MaterialTheme.icons
 
-    // Intercept system Back when inside a tool detail sub-menu
+    // Intercept system Back when inside a tool detail sub-menu or active search
+    BackHandler(enabled = selectedItemId == null && searchQuery.isNotEmpty()) {
+        searchQuery = ""
+    }
     BackHandler(enabled = selectedItemId != null) {
         selectedItemId = null
     }
@@ -96,6 +102,8 @@ fun FeatureGuideScreen(
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
             ) {
                 // Top App Bar
                 SzlScreenTopBar(
@@ -175,6 +183,7 @@ fun FeatureGuideScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = AppDimens.SpacingSpacious),
+                    contentPadding = PaddingValues(bottom = AppDimens.SpacingMassive),
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                 ) {
                     items(filteredItems, key = { it.id }) { item ->
@@ -219,6 +228,7 @@ private fun FeatureGuideDetailView(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         // Detail Header Bar
         SzlScreenTopBar(

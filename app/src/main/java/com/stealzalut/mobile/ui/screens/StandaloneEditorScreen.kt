@@ -2,6 +2,7 @@ package com.stealzalut.mobile.ui.screens
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -305,6 +305,16 @@ fun StandaloneEditorContent(
         subTabByPole[activeTool] ?: 0
     }
     val isCropOverlayVisible = activeTool == EditorToolPole.CROP && activeSubTab == 0
+
+    BackHandler(enabled = uiState.editorSourceBitmap != null && isCropOverlayVisible) {
+        initialCropRegion?.let { onUpdateCropRegion(it) }
+        initialCropRegion = null
+        onSelectTool(EditorToolPole.LIGHT)
+    }
+
+    BackHandler(enabled = uiState.editorSourceBitmap != null && uiState.isHistogramExpanded && !isCropOverlayVisible) {
+        onToggleHistogram()
+    }
 
     LaunchedEffect(isCropOverlayVisible) {
         if (isCropOverlayVisible) {
@@ -699,7 +709,6 @@ private fun EditorDarkroomTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.szlColors.photoDarkroom)
-            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier

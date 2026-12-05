@@ -54,8 +54,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -754,6 +756,12 @@ private fun SettingsAutoContent(
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
                 // Row 1: `[Subtil | Auto | Fort]` + `[Reset]` via shared SzlSubTabBar
+                val hasSliderChanges = state.intensity != AppConstants.INTENSITY_DEFAULT ||
+                    state.skinProtection != AppConstants.SKIN_PROTECTION_DEFAULT ||
+                    state.preserveLuminance != AppConstants.PRESERVE_LUMINANCE_DEFAULT ||
+                    state.neutralLock != AppConstants.NEUTRAL_LOCK_DEFAULT ||
+                    state.preserveVivid != AppConstants.PRESERVE_VIVID_DEFAULT ||
+                    state.smoothSigma != AppConstants.SMOOTH_SIGMA_DEFAULT
                 SzlSubTabBar(
                     tabs = listOf(
                         SzlSubTabItem(
@@ -773,7 +781,8 @@ private fun SettingsAutoContent(
                     onSelectTab = { idx ->
                         AutoLutProfile.entries.getOrNull(idx)?.let(onRunAutoLut)
                     },
-                    onReset = onResetSliders
+                    onReset = onResetSliders,
+                    canReset = hasSliderChanges
                 )
 
                 // Row 2: `[33³ | 65³ | sRGB | P3 | Rec.709 | ...]` single-line scrollable strip
@@ -1375,6 +1384,7 @@ private fun StudioLiveBottomTabBar(
     activeTab: StudioLiveTab,
     onTabSelected: (StudioLiveTab) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val tabs = remember {
         listOf(
             StudioLiveTab.LOOKS to R.string.studio_live_tab_looks,
@@ -1411,7 +1421,10 @@ private fun StudioLiveBottomTabBar(
                         .weight(1f)
                         .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
-                        .clickable(role = Role.Tab) { onTabSelected(tab) }
+                        .clickable(role = Role.Tab) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTabSelected(tab)
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(

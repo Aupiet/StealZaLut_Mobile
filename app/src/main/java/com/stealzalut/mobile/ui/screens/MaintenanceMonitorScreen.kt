@@ -14,10 +14,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,7 +126,11 @@ fun MaintenanceMonitorScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize().padding(AppDimens.SpacingSpacious),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(AppDimens.SpacingSpacious),
             shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = AppDimens.DialogElevation
@@ -211,6 +218,7 @@ fun MaintenanceMonitorScreen(
                 snapshot?.let { currentSnapshot ->
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = AppDimens.SpacingLarge),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                     ) {
                         item {

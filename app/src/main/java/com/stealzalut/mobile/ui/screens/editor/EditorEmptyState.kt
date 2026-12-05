@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -187,12 +186,11 @@ fun EditorEmptyState(
             start = AppDimens.SpacingSpacious,
             end = AppDimens.SpacingSpacious,
             top = AppDimens.SpacingMedium,
-            bottom = AppDimens.ListBottomPadding
+            bottom = AppDimens.SpacingMassive
         ),
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
         item(key = "editor_top_bar", span = { GridItemSpan(2) }) {
             SzlScreenTopBar(

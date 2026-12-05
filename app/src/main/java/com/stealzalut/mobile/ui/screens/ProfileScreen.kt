@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -224,7 +223,6 @@ fun ProfileScreenContent(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
         // --- Direct Top Header: Bibliothèque + "+ .cube" pill ---
         SzlScreenTopBar(
@@ -302,7 +300,7 @@ fun ProfileScreenContent(
                         columns = GridCells.Fixed(3),
                         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                        contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
+                        contentPadding = PaddingValues(bottom = AppDimens.SpacingMassive),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
@@ -332,7 +330,7 @@ fun ProfileScreenContent(
                             start = AppDimens.SpacingSpacious,
                             end = AppDimens.SpacingSpacious,
                             top = AppDimens.SpacingSmall,
-                            bottom = AppDimens.ListBottomPadding
+                            bottom = AppDimens.SpacingMassive
                         ),
                         modifier = Modifier.fillMaxSize()
                     ) {

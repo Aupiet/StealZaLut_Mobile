@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,9 +87,13 @@ fun StudioLandingMenu(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingMedium),
+            .padding(
+                start = AppDimens.SpacingSpacious,
+                end = AppDimens.SpacingSpacious,
+                top = AppDimens.SpacingMedium,
+                bottom = AppDimens.SpacingMassive
+            ),
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
     ) {
         // --- Header ---

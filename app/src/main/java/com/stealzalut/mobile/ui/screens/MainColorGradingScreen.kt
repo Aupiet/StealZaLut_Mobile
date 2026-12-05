@@ -31,7 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
@@ -48,6 +50,7 @@ fun MainColorGradingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showExitEditorConfirmDialog by remember { mutableStateOf(false) }
     var showExitStudioConfirmDialog by remember { mutableStateOf(false) }
@@ -231,7 +234,10 @@ fun MainColorGradingScreen(
                             val label = stringResource(destination.labelRes)
                             NavigationBarItem(
                                 selected = isSelected,
-                                onClick = { viewModel.navigateTo(destination) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.navigateTo(destination)
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = destination.iconProvider(iconSet),
@@ -261,7 +267,10 @@ fun MainColorGradingScreen(
                             val label = stringResource(R.string.maintenance_nav)
                             NavigationBarItem(
                                 selected = showMaintenanceMonitor,
-                                onClick = { showMaintenanceMonitor = true },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showMaintenanceMonitor = true
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = iconSet.statusHistogram,

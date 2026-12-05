@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -110,6 +111,7 @@ fun EditorExportBottomSheet(
                         stringResource(R.string.export_dialog_format_png)
                     },
                     selected = selectedFormat == format,
+                    enabled = !isExporting,
                     onClick = { if (!isExporting) selectedFormat = format },
                     modifier = Modifier.weight(1f)
                 )
@@ -131,6 +133,7 @@ fun EditorExportBottomSheet(
                 SzlTactileChip(
                     label = label,
                     selected = selectedMaxDim == dim,
+                    enabled = !isExporting,
                     onClick = { if (!isExporting) selectedMaxDim = dim },
                     useMonoFont = true,
                     modifier = Modifier.weight(1f)
@@ -216,7 +219,9 @@ fun EditorExportBottomSheet(
             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -232,6 +237,7 @@ fun EditorExportBottomSheet(
         SzlActionRow(
             title = stringResource(R.string.editor_export_cube),
             leadingIcon = MaterialTheme.icons.actionShare,
+            enabled = !isExporting && !isExportingCube,
             showChevron = true,
             onClick = {
                 if (!isExporting && !isExportingCube) {

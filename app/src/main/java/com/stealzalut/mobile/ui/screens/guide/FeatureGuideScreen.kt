@@ -2,6 +2,7 @@ package com.stealzalut.mobile.ui.screens.guide
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
@@ -77,7 +79,10 @@ fun FeatureGuideScreen(
 
     AnimatedContent(
         targetState = selectedItemId,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        transitionSpec = {
+            fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS))
+                .togetherWith(fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)))
+        },
         label = "FeatureGuideTransition",
         modifier = modifier
     ) { activeId ->
@@ -121,7 +126,9 @@ fun FeatureGuideScreen(
                         Text(
                             text = stringResource(R.string.guide_search_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     leadingIcon = {
@@ -296,6 +303,8 @@ private fun FeatureGuideDetailView(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
                                 )
                             }

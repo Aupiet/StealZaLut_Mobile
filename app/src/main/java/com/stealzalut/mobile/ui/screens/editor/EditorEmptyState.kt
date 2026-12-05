@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -179,36 +181,48 @@ fun EditorEmptyState(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-        contentPadding = PaddingValues(
-            start = AppDimens.SpacingSpacious,
-            end = AppDimens.SpacingSpacious,
-            top = AppDimens.SpacingMedium,
-            bottom = AppDimens.ListBottomPadding
-        ),
+    val gridState = rememberLazyGridState()
+    val isScrolled by remember { derivedStateOf { gridState.canScrollBackward } }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        item(key = "editor_top_bar", span = { GridItemSpan(2) }) {
-            SzlScreenTopBar(
-                title = stringResource(R.string.nav_editor),
-                trailingAction = onSelectRawDng?.let { onRaw ->
-                    {
-                        SzlHeaderPillButton(
-                            label = stringResource(R.string.editor_pill_raw_dng),
-                            onClick = onRaw
-                        )
-                    }
+        SzlScreenTopBar(
+            title = stringResource(R.string.nav_editor),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
+            trailingAction = onSelectRawDng?.let { onRaw ->
+                {
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.editor_pill_raw_dng),
+                        onClick = onRaw
+                    )
                 }
-            )
-        }
+            }
+        )
 
-        item(key = "editor_hero_card", span = { GridItemSpan(2) }) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+            contentPadding = PaddingValues(
+                start = AppDimens.SpacingSpacious,
+                end = AppDimens.SpacingSpacious,
+                top = AppDimens.SpacingMedium,
+                bottom = AppDimens.ListBottomPadding
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            item(key = "editor_hero_card", span = { GridItemSpan(2) }) {
             SzlBlockCard {
                 Button(
                     onClick = onSelectImage,
@@ -303,6 +317,7 @@ fun EditorEmptyState(
                     onLongClick = { actionSheetProject = project }
                 )
             }
+        }
         }
     }
 }

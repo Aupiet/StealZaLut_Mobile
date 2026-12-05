@@ -24,6 +24,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +50,7 @@ import com.stealzalut.mobile.BuildConfig
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -83,6 +88,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentPhotos by viewModel.recentPhotos.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showMaintenanceScreen by remember { mutableStateOf(false) }
     var showLutThemeSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
@@ -143,8 +150,16 @@ fun SettingsScreen(
         storageUsedMb = (uiState.recentCacheSizeMb + uiState.cacheSizeMb).toFloat(),
         currentLanguageTag = uiState.currentLanguageTag,
         versionName = BuildConfig.VERSION_NAME,
+        canClearRecents = uiState.recentCacheSizeMb > 0.001 || recentPhotos.isNotEmpty(),
+        canClearCache = uiState.cacheSizeMb > 0.001,
         onSelectTheme = { themeId ->
             viewModel.updateSettings(uiState.settings.copy(selectedThemeId = themeId))
+            val themeName = if (themeId == AppThemes.THEME_CUSTOM_LUT) {
+                uiState.settings.customLutTheme?.name ?: context.getString(R.string.theme_custom_lut)
+            } else {
+                AppThemes.allThemes.firstOrNull { it.id == themeId }?.let { context.getString(it.nameRes) } ?: themeId
+            }
+            viewModel.showFeedbackMessage(UiText.from(R.string.msg_theme_applied, themeName))
         },
         onSelectLutSize = { lutSize ->
             viewModel.updateSettings(uiState.settings.copy(defaultLutSize = lutSize))
@@ -177,9 +192,12 @@ fun SettingsScreenContent(
     onClearCache: () -> Unit,
     onNavigateToGuide: () -> Unit,
     onOpenMaintenance: () -> Unit,
+    canClearRecents: Boolean = storageUsedMb > 0f,
+    canClearCache: Boolean = storageUsedMb > 0f,
     modifier: Modifier = Modifier
 ) {
     val monoFont = LocalFontSpec.current.mono
+    val haptic = LocalHapticFeedback.current
 
     val themes = remember(settings.customLutTheme) {
         val customSpec = settings.customLutTheme?.let { LutThemeGenerator.toThemeSpec(it) }
@@ -423,9 +441,26 @@ fun SettingsScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingNormal)
                     ) {
                         OutlinedButton(
-                            onClick = onClearRecentPhotos,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onClearRecentPhotos()
+                            },
+                            enabled = canClearRecents,
                             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(
+                                AppDimens.BorderThin,
+                                if (canClearRecents) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                                }
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = AppConstants.OPACITY_DISABLED_LABEL
+                                )
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -434,15 +469,31 @@ fun SettingsScreenContent(
                                 text = stringResource(R.string.settings_btn_clear_recents),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         OutlinedButton(
-                            onClick = onClearCache,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onClearCache()
+                            },
+                            enabled = canClearCache,
                             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(
+                                AppDimens.BorderThin,
+                                if (canClearCache) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                                }
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = AppConstants.OPACITY_DISABLED_LABEL
+                                )
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -451,7 +502,6 @@ fun SettingsScreenContent(
                                 text = stringResource(R.string.settings_btn_clear_cache_short),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

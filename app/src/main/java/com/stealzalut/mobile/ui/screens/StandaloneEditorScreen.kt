@@ -55,14 +55,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.data.model.BasicAdjustmentsModel
 import com.stealzalut.mobile.data.model.CalibrationModel
@@ -205,7 +208,10 @@ fun StandaloneEditorScreen(
         onSelectTool = { delegate.setEditorActiveTool(it) },
         onSelectCropSubTab = { delegate.setCropSubTab(it) },
         onToggleToolMuted = { delegate.toggleToolMuted(it) },
-        onResetPole = { delegate.resetPole(it) },
+        onResetPole = {
+            delegate.resetPole(it)
+            viewModel.showFeedbackMessage(UiText.from(R.string.msg_section_reset))
+        },
         onUpdateCropRegion = { viewModel.updateCropRegion(it) },
         onCropFinished = { viewModel.onCropFinished() },
         onUpdateBasic = { delegate.updateBasic(it) },
@@ -706,6 +712,7 @@ private fun EditorDarkroomTopBar(
     onCancelCrop: () -> Unit,
     onApplyCrop: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -793,26 +800,40 @@ private fun EditorDarkroomTopBar(
                     }
 
                     IconButton(
-                        onClick = onUndo,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUndo()
+                        },
                         enabled = canUndo,
                         modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                     ) {
                         Icon(
                             imageVector = MaterialTheme.icons.actionUndo,
                             contentDescription = stringResource(R.string.common_undo),
-                            tint = if (canUndo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            tint = if (canUndo) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                            },
                             modifier = Modifier.size(AppDimens.IconNormal)
                         )
                     }
                     IconButton(
-                        onClick = onRedo,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onRedo()
+                        },
                         enabled = canRedo,
                         modifier = Modifier.size(AppDimens.MinInteractiveTarget)
                     ) {
                         Icon(
                             imageVector = MaterialTheme.icons.actionRedo,
                             contentDescription = stringResource(R.string.common_redo),
-                            tint = if (canRedo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            tint = if (canRedo) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                            },
                             modifier = Modifier.size(AppDimens.IconNormal)
                         )
                     }
@@ -825,10 +846,11 @@ private fun EditorDarkroomTopBar(
                     SzlHeaderPillButton(
                         label = stringResource(R.string.editor_top_auto),
                         leadingIcon = if (isComputingAuto) null else MaterialTheme.icons.actionAutoEdit,
+                        enabled = !isComputingAuto,
                         containerColor = if (isAutoActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = if (isAutoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         borderColor = if (isAutoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        onClick = { if (!isComputingAuto) onAutoEdit() }
+                        onClick = onAutoEdit
                     )
                     SzlHeaderPillButton(
                         label = stringResource(R.string.editor_top_export),

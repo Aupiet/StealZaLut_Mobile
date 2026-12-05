@@ -147,6 +147,12 @@ fun EditorEmptyState(
                 },
                 enabled = renameText.isNotBlank(),
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(AppDimens.ButtonHeightStandard)

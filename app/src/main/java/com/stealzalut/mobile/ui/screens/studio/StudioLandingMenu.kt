@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +76,7 @@ fun StudioLandingMenu(
     onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -261,7 +264,10 @@ fun StudioLandingMenu(
                                         minHeight = AppDimens.MinInteractiveTarget
                                     )
                                     .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                                    .clickable(role = Role.Button, onClick = onClearRecentPhotos)
+                                    .clickable(role = Role.Button) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onClearRecentPhotos()
+                                    }
                                     .padding(horizontal = AppDimens.SpacingExtraSmall)
                             ) {
                                 Text(
@@ -336,7 +342,10 @@ fun StudioLandingMenu(
                                     subtitle = stringResource(preset.method.displayNameRes),
                                     swatches = preset.paletteHexes.take(4),
                                     thumbnailHeight = AppDimens.EditorProjectThumbHeight,
-                                    onClick = { onPresetSelected(preset) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onPresetSelected(preset)
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                             }

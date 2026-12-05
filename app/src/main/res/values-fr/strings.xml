@@ -903,4 +903,7 @@
     <string name="zone_mask_mode_bw">Masque N&amp;B</string>
     <string name="zone_mask_mode_color">Masque Couleur</string>
     <string name="zone_analyzed_fallback">%1$s · Teinte et luminance analysées</string>
+    <string name="msg_theme_applied">Thème appliqué : %1$s</string>
+    <string name="msg_section_reset">Section réinitialisée</string>
+    <string name="msg_sliders_reset">Réglages réinitialisés</string>
 </resources>

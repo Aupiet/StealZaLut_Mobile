@@ -58,7 +58,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -169,16 +171,38 @@ fun SzlHeaderPillButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    hapticEnabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     borderColor: Color? = MaterialTheme.colorScheme.outlineVariant,
     leadingIcon: ImageVector? = null
 ) {
+    val haptic = LocalHapticFeedback.current
+    val resolvedContainer = if (enabled) {
+        containerColor
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_CONTAINER)
+    }
+    val resolvedContent = if (enabled) {
+        contentColor
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+    }
+    val resolvedBorder = borderColor?.let {
+        if (enabled) it else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+    }
     Surface(
-        onClick = onClick,
+        onClick = {
+            if (hapticEnabled) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            onClick()
+        },
+        enabled = enabled,
         shape = CircleShape,
-        color = containerColor,
-        border = borderColor?.let { BorderStroke(AppDimens.BorderThin, it) },
+        color = resolvedContainer,
+        border = resolvedBorder?.let { BorderStroke(AppDimens.BorderThin, it) },
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
         Row(
@@ -193,7 +217,7 @@ fun SzlHeaderPillButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = contentColor,
+                    tint = resolvedContent,
                     modifier = Modifier.size(AppDimens.IconMicro)
                 )
             }
@@ -201,7 +225,7 @@ fun SzlHeaderPillButton(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = contentColor,
+                color = resolvedContent,
                 maxLines = 1,
                 softWrap = false
             )
@@ -278,6 +302,7 @@ fun SzlTactileChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     useMonoFont: Boolean = false,
     leadingIcon: ImageVector? = null,
     unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
@@ -285,22 +310,41 @@ fun SzlTactileChip(
     horizontalPadding: Dp = AppDimens.SpacingLarge
 ) {
     val monoFont = LocalFontSpec.current.mono
+    val haptic = LocalHapticFeedback.current
+    val resolvedContainer = when {
+        !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_CONTAINER)
+        selected -> MaterialTheme.colorScheme.primary
+        else -> unselectedContainerColor
+    }
+    val contentTint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+        selected -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val animatedContainerColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else unselectedContainerColor,
+        targetValue = resolvedContainer,
         animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
         label = "chipContainer"
     )
     val animatedContentTint by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = contentTint,
         animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
         label = "chipContent"
     )
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        enabled = enabled,
         shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
         color = animatedContainerColor,
         border = if (!selected && showBorderWhenUnselected) {
-            BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant)
+            BorderStroke(
+                AppDimens.BorderThin,
+                if (enabled) MaterialTheme.colorScheme.outlineVariant
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+            )
         } else {
             null
         },
@@ -345,6 +389,7 @@ fun SzlActionRow(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     subtitle: String? = null,
     valueBadge: String? = null,
     valueBadgeHighlighted: Boolean = false,
@@ -356,23 +401,41 @@ fun SzlActionRow(
     borderColor: Color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
+    val haptic = LocalHapticFeedback.current
+    val resolvedContainer = if (enabled) {
+        containerColor
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_CONTAINER)
+    }
+    val resolvedBorder = if (enabled) {
+        borderColor
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+    }
     val contentTint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
         isDestructive -> MaterialTheme.colorScheme.error
         selected -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
     val animatedContainerColor by animateColorAsState(
-        targetValue = containerColor,
+        targetValue = resolvedContainer,
         animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
         label = "actionRowContainer"
     )
     val animatedBorderColor by animateColorAsState(
-        targetValue = borderColor,
+        targetValue = resolvedBorder,
         animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
         label = "actionRowBorder"
     )
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(
+                if (isDestructive) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+            )
+            onClick()
+        },
+        enabled = enabled,
         shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
         color = animatedContainerColor,
         border = BorderStroke(AppDimens.BorderThin, animatedBorderColor),
@@ -391,7 +454,11 @@ fun SzlActionRow(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    tint = when {
+                        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                        isDestructive -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.primary
+                    },
                     modifier = Modifier.size(AppDimens.IconNormal)
                 )
             }
@@ -639,10 +706,15 @@ fun SzlThemePreviewCard(
             }
 
             if (applyButtonLabel != null && onApplyClick != null) {
+                val haptic = LocalHapticFeedback.current
                 Button(
-                    onClick = onApplyClick,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onApplyClick()
+                    },
                     enabled = !isActive,
                     shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                    border = if (isActive) BorderStroke(AppDimens.BorderThin, scheme.outlineVariant) else null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
@@ -913,6 +985,7 @@ fun SzlSubTabBar(
     onReset: (() -> Unit)? = null,
     canReset: Boolean = true
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -931,7 +1004,10 @@ fun SzlSubTabBar(
                 tabs.forEach { tab ->
                     val isSelected = tab.id == selectedTabId
                     Surface(
-                        onClick = { onSelectTab(tab.id) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTab(tab.id)
+                        },
                         shape = CircleShape,
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
@@ -985,7 +1061,10 @@ fun SzlSubTabBar(
             val statusBg = if (isMuted) MaterialTheme.szlColors.warningContainer else MaterialTheme.szlColors.successContainer
             val statusTint = if (isMuted) MaterialTheme.szlColors.warning else MaterialTheme.szlColors.success
             Surface(
-                onClick = onToggleMuted,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleMuted()
+                },
                 shape = CircleShape,
                 color = statusBg,
                 border = BorderStroke(AppDimens.BorderThin, statusTint.copy(alpha = AppConstants.OPACITY_BORDER_MEDIUM)),
@@ -1021,10 +1100,17 @@ fun SzlSubTabBar(
 
         if (onReset != null) {
             Surface(
-                onClick = onReset,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onReset()
+                },
                 enabled = canReset,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
+                color = if (canReset) {
+                    MaterialTheme.colorScheme.surface
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_CONTAINER)
+                },
                 border = BorderStroke(
                     AppDimens.BorderThin,
                     MaterialTheme.colorScheme.outlineVariant.copy(
@@ -1044,14 +1130,22 @@ fun SzlSubTabBar(
                     Icon(
                         imageVector = MaterialTheme.icons.actionReset,
                         contentDescription = null,
-                        tint = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL),
+                        tint = if (canReset) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                        },
                         modifier = Modifier.size(AppDimens.IconMicro)
                     )
                     Text(
                         text = stringResource(R.string.editor_btn_reset),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (canReset) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL),
+                        color = if (canReset) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                        },
                         maxLines = 1,
                         softWrap = false
                     )

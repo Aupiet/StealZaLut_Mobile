@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.engine.color.RgbSpaces
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -223,7 +224,9 @@ fun StudioExportSheetContent(
             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (state.isGradedImageSaved) MaterialTheme.szlColors.success else MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -261,6 +264,7 @@ fun StudioExportSheetContent(
         SzlActionRow(
             title = stringResource(R.string.studio_export_btn_open_editor),
             leadingIcon = MaterialTheme.icons.toolEffects,
+            enabled = !state.isExportingCube,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             borderColor = MaterialTheme.colorScheme.primary,
             showChevron = !state.isExportingCube,
@@ -302,6 +306,7 @@ fun StudioExportSheetContent(
                 SzlHeaderPillButton(
                     label = stringResource(R.string.studio_export_cube_share),
                     onClick = onShareCube,
+                    enabled = !state.isExportingCube,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.primary,
                     borderColor = MaterialTheme.colorScheme.primary,

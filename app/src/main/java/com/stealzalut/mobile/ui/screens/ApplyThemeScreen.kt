@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.StealZaLutApplication
+import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.data.model.ColorimetryPreset
 import com.stealzalut.mobile.ui.components.SavePresetDialog
 import com.stealzalut.mobile.ui.navigation.AppDestination
@@ -210,7 +211,10 @@ fun ApplyThemeScreen(
             onMethodSelected = liveViewModel::setMethod,
             onLutSizeSelected = liveViewModel::setLutSize,
             onColorSpaceSelected = liveViewModel::setExportColorSpaceKey,
-            onResetSliders = liveViewModel::resetSliders,
+            onResetSliders = {
+                liveViewModel.resetSliders()
+                viewModel.showFeedbackMessage(UiText.from(R.string.msg_sliders_reset))
+            },
             onSliderChange = { intensity, skin, luma, neutral, vivid, smooth, isDragging ->
                 liveViewModel.updateSlider(
                     intensity = intensity,
@@ -269,7 +273,10 @@ fun ApplyThemeScreen(
                 onToggleKeepActiveLut = liveViewModel::toggleKeepActiveLutOnPhotoSwitch,
                 onSelectRecentPhoto = liveViewModel::selectRecentPhoto,
                 onRemoveRecentPhoto = liveViewModel::removeRecentPhoto,
-                onClearRecentPhotos = liveViewModel::clearRecentPhotos,
+                onClearRecentPhotos = {
+                    liveViewModel.clearRecentPhotos()
+                    viewModel.clearRecentPhotos()
+                },
                 onPickNewGalleryPhoto = liveViewModel::switchToNewPhotoUri,
                 onPickNewRawPhoto = liveViewModel::switchToNewPhotoUri,
                 onDismiss = liveViewModel::closeRecentPhotosSheet
@@ -381,7 +388,7 @@ fun ApplyThemeScreen(
                 recentRefreshTick++
             },
             onClearRecentPhotos = {
-                recentStore.clearAll()
+                viewModel.clearRecentPhotos()
                 recentRefreshTick++
             },
             onPresetSelected = { preset ->

@@ -59,6 +59,10 @@ fun MainColorGradingScreen(
     val isStudioWizardOngoing = uiState.currentDestination == AppDestination.STUDIO && uiState.wizardStep > 1
     val isNotStudio = uiState.currentDestination != AppDestination.STUDIO
 
+    BackHandler(enabled = showMaintenanceMonitor) {
+        showMaintenanceMonitor = false
+    }
+
     BackHandler(enabled = isEditorWithPhoto || isStudioWithPhoto || isNotStudio) {
         when {
             isEditorWithPhoto -> {

@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -216,7 +214,6 @@ fun SettingsScreenContent(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
         // --- Pinned Top Header: Réglages + Guide pill ---
         SzlScreenTopBar(
@@ -241,13 +238,12 @@ fun SettingsScreenContent(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .navigationBarsPadding(),
+                .weight(1f),
             contentPadding = PaddingValues(
                 start = AppDimens.SpacingSpacious,
                 end = AppDimens.SpacingSpacious,
                 top = AppDimens.SpacingMedium,
-                bottom = AppDimens.ListBottomPadding
+                bottom = AppDimens.SpacingMassive
             ),
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingStandard)
         ) {

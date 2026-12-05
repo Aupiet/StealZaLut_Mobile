@@ -1,6 +1,10 @@
 package com.stealzalut.mobile.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.BuildConfig
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.data.model.LutSize
@@ -298,18 +303,22 @@ fun SettingsScreenContent(
                     ) {
                         themes.forEachIndexed { idx, _ ->
                             val isCurrent = idx == pagerState.currentPage
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (isCurrent) AppDimens.CarouselDotActiveWidth else AppDimens.DotIndicatorSize,
+                                animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                                label = "themeDotWidth"
+                            )
+                            val dotColor by animateColorAsState(
+                                targetValue = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                                label = "themeDotColor"
+                            )
                             Box(
                                 modifier = Modifier
-                                    .width(
-                                        if (isCurrent) AppDimens.CarouselDotActiveWidth
-                                        else AppDimens.DotIndicatorSize
-                                    )
+                                    .width(dotWidth)
                                     .height(AppDimens.DotIndicatorSize)
                                     .clip(CircleShape)
-                                    .background(
-                                        if (isCurrent) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
+                                    .background(dotColor)
                             )
                         }
                     }
@@ -385,8 +394,13 @@ fun SettingsScreenContent(
                         }
                     )
 
+                    val animatedStorageProgress by animateFloatAsState(
+                        targetValue = (storageUsedMb / STORAGE_QUOTA_MB.toFloat()).coerceIn(0f, 1f),
+                        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_MEDIUM_MS),
+                        label = "storageProgress"
+                    )
                     LinearProgressIndicator(
-                        progress = { (storageUsedMb / STORAGE_QUOTA_MB.toFloat()).coerceIn(0f, 1f) },
+                        progress = { animatedStorageProgress },
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         gapSize = AppDimens.SpacingNone,

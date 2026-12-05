@@ -5,6 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -279,69 +285,80 @@ fun ProfileScreenContent(
         }
 
         // --- Tab Content ---
+        val tabBgColor by animateColorAsState(
+            targetValue = if (clampedTab == 0) MaterialTheme.szlColors.photoDarkroom else MaterialTheme.colorScheme.background,
+            animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+            label = "profileTabBg"
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(
-                    if (clampedTab == 0) MaterialTheme.szlColors.photoDarkroom
-                    else MaterialTheme.colorScheme.background
-                )
+                .background(tabBgColor)
         ) {
-            if (clampedTab == 0) {
-                if (savedImages.isEmpty()) {
-                    SzlEmptyState(
-                        icon = MaterialTheme.icons.navProfile,
-                        title = stringResource(R.string.profile_no_photos_title),
-                        description = stringResource(R.string.profile_no_photos_desc),
-                        actionLabel = stringResource(R.string.nav_studio),
-                        onAction = onNavigateToStudio
-                    )
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                        contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
-                            GallerySquareTile(
-                                image = image,
-                                previewBitmap = previewImageBitmaps[image.id],
-                                onClick = { onPhotoClick(index) }
-                            )
+            AnimatedContent(
+                targetState = clampedTab,
+                transitionSpec = {
+                    fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS))
+                        .togetherWith(fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)))
+                },
+                label = "profileTabTransition"
+            ) { tab ->
+                if (tab == 0) {
+                    if (savedImages.isEmpty()) {
+                        SzlEmptyState(
+                            icon = MaterialTheme.icons.navProfile,
+                            title = stringResource(R.string.profile_no_photos_title),
+                            description = stringResource(R.string.profile_no_photos_desc),
+                            actionLabel = stringResource(R.string.nav_studio),
+                            onAction = onNavigateToStudio
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                            contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
+                                GallerySquareTile(
+                                    image = image,
+                                    previewBitmap = previewImageBitmaps[image.id],
+                                    onClick = { onPhotoClick(index) }
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                if (savedPresets.isEmpty()) {
-                    SzlEmptyState(
-                        icon = MaterialTheme.icons.toolColorMixer,
-                        title = stringResource(R.string.profile_no_themes_title),
-                        description = stringResource(R.string.profile_no_themes_desc),
-                        actionLabel = stringResource(R.string.nav_studio),
-                        onAction = onNavigateToStudio
-                    )
                 } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-                        contentPadding = PaddingValues(
-                            start = AppDimens.SpacingSpacious,
-                            end = AppDimens.SpacingSpacious,
-                            top = AppDimens.SpacingSmall,
-                            bottom = AppDimens.ListBottomPadding
-                        ),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(savedPresets, key = { "preset_${it.id}" }) { preset ->
-                            LibraryPresetCard(
-                                preset = preset,
-                                onClick = { onPresetTap(preset) },
-                                onLongClick = { actionSheetPreset = preset }
-                            )
+                    if (savedPresets.isEmpty()) {
+                        SzlEmptyState(
+                            icon = MaterialTheme.icons.toolColorMixer,
+                            title = stringResource(R.string.profile_no_themes_title),
+                            description = stringResource(R.string.profile_no_themes_desc),
+                            actionLabel = stringResource(R.string.nav_studio),
+                            onAction = onNavigateToStudio
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                            contentPadding = PaddingValues(
+                                start = AppDimens.SpacingSpacious,
+                                end = AppDimens.SpacingSpacious,
+                                top = AppDimens.SpacingSmall,
+                                bottom = AppDimens.ListBottomPadding
+                            ),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(savedPresets, key = { "preset_${it.id}" }) { preset ->
+                                LibraryPresetCard(
+                                    preset = preset,
+                                    onClick = { onPresetTap(preset) },
+                                    onLongClick = { actionSheetPreset = preset }
+                                )
+                            }
                         }
                     }
                 }

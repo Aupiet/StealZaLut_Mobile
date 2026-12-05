@@ -1,6 +1,12 @@
 package com.stealzalut.mobile.ui.screens.editor
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -138,7 +146,13 @@ fun EditorExportBottomSheet(
             }
         }
 
-        if (selectedFormat == ExportFormat.JPEG) {
+        AnimatedVisibility(
+            visible = selectedFormat == ExportFormat.JPEG,
+            enter = fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS)) +
+                expandVertically(tween(AppConstants.ANIM_DURATION_STANDARD_MS)),
+            exit = fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)) +
+                shrinkVertically(tween(AppConstants.ANIM_DURATION_FAST_MS))
+        ) {
             SzlSlider(
                 title = stringResource(R.string.export_dialog_quality),
                 value = qualityPercent,
@@ -225,7 +239,10 @@ fun EditorExportBottomSheet(
             Text(
                 text = stringResource(R.string.export_dialog_confirm),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -336,7 +353,10 @@ fun EditorSavePresetBottomSheet(
             Text(
                 text = stringResource(R.string.common_save),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

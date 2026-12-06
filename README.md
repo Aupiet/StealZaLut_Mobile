@@ -1,6 +1,6 @@
 # StealZaLUT Mobile
 
-[![Release: v1.0.0-beta.1](https://img.shields.io/badge/Release-v1.0.0--beta.1-F5B301?style=flat)](https://github.com/Aupiet/StealZaLut_Mobile/releases)
+[![Release: v1.0.0-beta.2](https://img.shields.io/badge/Release-v1.0.0--beta.2-F5B301?style=flat)](https://github.com/Aupiet/StealZaLut_Mobile/releases)
 [![Android API 24+](https://img.shields.io/badge/Android-API%2024%2B%20(Nougat%20%E2%86%92%2015)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -82,10 +82,10 @@ Un espace de création dédié accessible directement depuis la barre de navigat
 - **Retouche autonome** : Modifiez n'importe quelle photo de votre galerie sans nécessiter d'image de référence B.
 - **Importation de LUTs externes & Presets dynamiques** : Chargez n'importe quel fichier `.cube` tiers et appliquez-lui le pipeline complet (Retravail Étape 2 + Grading Étape 3) ou piochez dans vos presets personnalisés sans dépendance de styles en dur.
 - **Prévisualisation GPU Instantanée à 2 Étages (AGSL RuntimeShader & ColorMatrix)** :
-  - *Étage 1 (GPU / < 1 ms, 60–120 FPS)* : Rendu instantané sur 100% des outils (Exposition, Contraste, Balance des blancs, Courbes paramétriques et Courbes par points RGB/Rouge/Vert/Bleu via 1D LUT $256\times 1$, Mixeur HSL 8 bandes, Point Color, Roues Color Grading 3 voies, Étalonnage capteur, Vignettage, Grain et Netteté). Les toggles d'activation/désactivation de sections sont reflétés en temps réel. Le calcul opère par deltas relatifs ($\Delta = \text{actuel} - \text{Python}$).
-  - *Étage 2 (Fidélité maximale avec throttle adaptatif)* : Régulation intelligente du flux (`AdaptiveThrottleLatest`) calculant à un intervalle adaptatif $\approx 2.5\times$ la durée réelle du dernier rendu (borné entre 80 ms et 600 ms). 1 seul calcul moteur `:engine` en vol à la fois, conservation de la dernière demande et exécution finale garantie au relâchement. Les réponses obsolètes sont ignorées par `requestId` séquentiel et la synchronisation différentielle $\Delta = P_n - P_k$ supprime tout clignotement ou saut visuel.
+  - *Étage 1 (GPU / < 1 ms, 60–120 FPS)* : Rendu instantané sur 100% des outils (Exposition, Contraste, Balance des blancs, Courbes paramétriques et Courbes par points RGB/Rouge/Vert/Bleu via 1D LUT $256\times 1$, Mixeur HSL 8 bandes à 3 curseurs alignés Teinte/Saturation/Luminance, Point Color, Roues Color Grading 3 voies, Étalonnage capteur, Vignettage, Grain et Netteté). Les toggles d'activation/désactivation de sections sont reflétés en temps réel. Le calcul opère par deltas relatifs ($\Delta = \text{actuel} - \text{Python}$).
+  - *Étage 2 (Fidélité maximale avec throttle adaptatif & mémoire optimisée)* : Régulation intelligente du flux (`AdaptiveThrottleLatest`) calculant à un intervalle adaptatif $\approx 2.5\times$ la durée réelle du dernier rendu (borné entre 80 ms et 600 ms), collecte Compose lifecycle-aware (`collectAsStateWithLifecycle`) et mémoïsation des `ImageBitmap` et deltas GPU. 1 seul calcul moteur `:engine` en vol à la fois, conservation de la dernière demande et exécution finale garantie au relâchement. Les réponses obsolètes sont ignorées par `requestId` séquentiel et la synchronisation différentielle $\Delta = P_n - P_k$ supprime tout clignotement ou saut visuel.
 - **Physique de Recadrage & Redressement Fluide (`CropPhysics`)** :
-  - *Verrouillage strict des ratios* : Libre, Original, Carré 1:1, Portrait 4:5, Photo 3:2, Cinéma 16:9 calculés sur les pixels physiques réels ($k = \frac{W_{\text{image}}}{H_{\text{image}} \cdot R_{\text{target}}}$).
+  - *Verrouillage strict des ratios & transformations rapides* : Libre, Original, Carré 1:1, Portrait 4:5, Photo 3:2, Cinéma 16:9 calculés sur les pixels physiques réels ($k = \frac{W_{\text{image}}}{H_{\text{image}} \cdot R_{\text{target}}}$), avec rotation rapide $\pm 90^\circ$ et miroir horizontal sans perte.
   - *Ergonomie tactile pro* : 8 poignées (équerres L-brackets blanches de 3 dp avec ombre portée, encoches centrales) et zones de capture généreuses (44 dp).
   - *Grille des tiers dynamique* : Fading fluide de la grille (`gridAlpha`) visible uniquement pendant le déplacement.
   - *Redressement d'horizon GPU 120 FPS* : Rotation en temps réel de l'image sous la grille de niveau fixe, avec découplage du buffer de prévisualisation (zéro rétrécissement récursif).
@@ -126,13 +126,18 @@ Un espace de création dédié accessible directement depuis la barre de navigat
 
 ---
 
-### 2.6 Design System Multi-Thèmes & Accessibilité (WCAG AA)
+### 2.6 Design System Multi-Thèmes, Accessibilité (WCAG AA) & Finition Pro
 
-- **4 Thèmes interchangeables** :
+- **4 Thèmes prédéfinis + Thème UI dynamique depuis une LUT** :
   - *Ambre Noir* : Esthétique studio cinématographique sombre d'origine.
   - *Cyan Studio* : Ambiance chambre noire professionnelle cyan profond.
   - *OLED Noir Absolu* : Fond 100% noir pour économie de batterie sur écrans AMOLED.
   - *Lumière du Jour* : Thème clair à fort contraste pour utilisation en extérieur sous le soleil.
+  - *Thème depuis LUT / `.cube`* (`LutThemeGenerator`) : Génération interactive d'un thème UI complet à partir de n'importe quel preset ou fichier `.cube` importé, avec contraste garanti WCAG AA ($\ge 4.6:1$).
+- **Finition Pro UI/UX & Ergonomie Flagship** :
+  - *En-têtes fixes & repères de scroll* : `SzlScreenTopBar` épinglé hors scroll sur tous les onglets (Studio, Éditeur, Bibliothèque, Réglages, Guide, Maintenance) avec séparateur discret dynamique (`SzlScrollHairlineDivider` sur `canScrollBackward`) et hauteur normalisée.
+  - *Edge-to-Edge, Clavier & Retour système* : Zéro double inset système, `imePadding()` sur les champs de recherche et feuilles modales, et `BackHandler` hiérarchisés (annulation du recadrage, repli de l'histogramme, effacement de recherche Guide, fermeture Maintenance).
+  - *Stabilité 360 dp & Micro-interactions* : Transitions douces (`150–200 ms`), zéro troncature/wrapping disgracieux, retour haptique léger uniforme, confirmations snackbar sur les actions critiques (thème appliqué, reset, nettoyage cache) et cibles tactiles $\ge 48\text{ dp}$ WCAG AA.
 - **Zéro Flash au Démarrage & Zéro Artefact** : Démarrage synchronisé avec `windowBackground`, bascule à chaud sans perte d'état et tests de contraste WCAG AA validés par test JVM.
 
 ---
@@ -147,14 +152,14 @@ Pour accompagner les photographes sans encombrer le flux d'édition :
 
 ## 3. Architecture Technique
 
-StealZaLUT Mobile s'appuie sur une Clean Architecture réactive (navigation principale en 4 onglets : **Studio**, **Éditeur**, **Profil**, **Réglages**) liant l'UI déclarative Jetpack Compose au moteur **100 % Kotlin JVM pur (`:engine`)** :
+StealZaLUT Mobile s'appuie sur une Clean Architecture réactive (navigation principale en 4 onglets : **Studio**, **Éditeur**, **Bibliothèque**, **Réglages**) liant l'UI déclarative Jetpack Compose au moteur **100 % Kotlin JVM pur (`:engine`)** :
 
 ```mermaid
 graph TD
     subgraph UI ["Couche Présentation Jetpack Compose (4 Onglets)"]
         StudioScreen["Studio Live Unifié\n(Looks • Réglages • Zones • Explorer\nLook Matrix 2x2 • Export Sheet)"]
         EditorScreen["Éditeur Photo Autonome\n(StandaloneEditorScreen.kt)"]
-        ProfileScreen["Profil Instagram & Carrousel\n(ProfileScreen.kt)"]
+        ProfileScreen["Bibliothèque & Carrousel\n(Galerie 3×3 • Presets • Import .cube)"]
         SettingsScreen["Réglages & Thèmes\n(SettingsScreen.kt + Guide)"]
     end
 
@@ -187,11 +192,10 @@ graph TD
 
 ### Validation Design System & Tests unitaires (`:engine` + `:app`)
 ```powershell
-python scripts/check_guard_violations.py
 .\gradlew.bat :engine:test :app:testDebugUnitTest --quiet
 .\gradlew.bat :app:assembleRelease --quiet
 ```
-> **Baseline Profiles & Durcissement :** `androidx.profileinstaller` + `app/src/main/baseline-prof.txt`, `file_paths.xml` cloisonné, règles `backup_rules.xml` / `data_extraction_rules.xml`, Predictive Back SDK 36. Voir [SECURITY.md](SECURITY.md) et [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Garde-fous Design System & Durcissement :** `DesignSystemGuardTest.kt` (complété localement par `scripts/check_guard_violations.py` s'il est présent), `androidx.profileinstaller` + `app/src/main/baseline-prof.txt`, `file_paths.xml` cloisonné, règles `backup_rules.xml` / `data_extraction_rules.xml`, Predictive Back SDK 36. Voir [SECURITY.md](SECURITY.md) et [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -207,8 +211,6 @@ python scripts/check_guard_violations.py
 | [docs/ARCHITECTURE_AUDIT.md](docs/ARCHITECTURE_AUDIT.md) | Audit initial des options moteur (Python vs Rust vs Kotlin) et benchmarks |
 | [docs/CRASH_AUDIT.md](docs/CRASH_AUDIT.md) | Analyse des crashes mémoire/stabilité et plan de remédiation |
 | [docs/design-system.md](docs/design-system.md) | Design System Material 3, tokens, thèmes et guide de modularité |
-| [bench/README.md](bench/README.md) | Protocole de benchmarks comparatifs JVM / Python / Rust |
-| [scripts/README.md](scripts/README.md) | Scripts d'outillage (vérification garde-fous, génération Golden Master) |
 
 ---
 
@@ -216,4 +218,4 @@ python scripts/check_guard_violations.py
 Projet sous licence [MIT](LICENSE).
 Inspiré par le projet original [StealZaLUT Desktop](https://github.com/whoismathieu/stealzalut.git) par Mathieu.
 
-*Dernière mise à jour : 26 novembre 2026*
+*Dernière mise à jour : 6 décembre 2026*

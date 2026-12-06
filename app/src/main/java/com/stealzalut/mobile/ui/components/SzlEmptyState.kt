@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.core.AppDimens
 
 /**
@@ -65,13 +66,16 @@ fun SzlEmptyState(
             Spacer(modifier = Modifier.height(AppDimens.SpacingMedium))
             Button(
                 onClick = onAction,
-                shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
+                shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
                 modifier = Modifier.defaultMinSize(minHeight = AppDimens.MinTouchTarget)
             ) {
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

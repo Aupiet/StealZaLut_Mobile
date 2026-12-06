@@ -1,6 +1,12 @@
 package com.stealzalut.mobile.ui.screens.editor
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -110,6 +118,7 @@ fun EditorExportBottomSheet(
                         stringResource(R.string.export_dialog_format_png)
                     },
                     selected = selectedFormat == format,
+                    enabled = !isExporting,
                     onClick = { if (!isExporting) selectedFormat = format },
                     modifier = Modifier.weight(1f)
                 )
@@ -131,6 +140,7 @@ fun EditorExportBottomSheet(
                 SzlTactileChip(
                     label = label,
                     selected = selectedMaxDim == dim,
+                    enabled = !isExporting,
                     onClick = { if (!isExporting) selectedMaxDim = dim },
                     useMonoFont = true,
                     modifier = Modifier.weight(1f)
@@ -138,7 +148,13 @@ fun EditorExportBottomSheet(
             }
         }
 
-        if (selectedFormat == ExportFormat.JPEG) {
+        AnimatedVisibility(
+            visible = selectedFormat == ExportFormat.JPEG,
+            enter = fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS)) +
+                expandVertically(tween(AppConstants.ANIM_DURATION_STANDARD_MS)),
+            exit = fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)) +
+                shrinkVertically(tween(AppConstants.ANIM_DURATION_FAST_MS))
+        ) {
             SzlSlider(
                 title = stringResource(R.string.export_dialog_quality),
                 value = qualityPercent,
@@ -216,7 +232,9 @@ fun EditorExportBottomSheet(
             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,13 +243,17 @@ fun EditorExportBottomSheet(
             Text(
                 text = stringResource(R.string.export_dialog_confirm),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
         SzlActionRow(
             title = stringResource(R.string.editor_export_cube),
             leadingIcon = MaterialTheme.icons.actionShare,
+            enabled = !isExporting && !isExportingCube,
             showChevron = true,
             onClick = {
                 if (!isExporting && !isExportingCube) {
@@ -336,7 +358,10 @@ fun EditorSavePresetBottomSheet(
             Text(
                 text = stringResource(R.string.common_save),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

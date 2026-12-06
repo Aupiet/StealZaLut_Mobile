@@ -2,6 +2,7 @@ package com.stealzalut.mobile.ui.screens.guide
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -12,15 +13,19 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
 import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
@@ -50,6 +57,7 @@ import com.stealzalut.mobile.ui.components.SzlActionRow
 import com.stealzalut.mobile.ui.components.SzlBlockCard
 import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
 import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlScrollHairlineDivider
 import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.theme.RoundedSzlIconSet
 import com.stealzalut.mobile.ui.theme.icons
@@ -70,14 +78,20 @@ fun FeatureGuideScreen(
     val context = LocalContext.current
     val icons = MaterialTheme.icons
 
-    // Intercept system Back when inside a tool detail sub-menu
+    // Intercept system Back when inside a tool detail sub-menu or active search
+    BackHandler(enabled = selectedItemId == null && searchQuery.isNotEmpty()) {
+        searchQuery = ""
+    }
     BackHandler(enabled = selectedItemId != null) {
         selectedItemId = null
     }
 
     AnimatedContent(
         targetState = selectedItemId,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        transitionSpec = {
+            fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS))
+                .togetherWith(fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)))
+        },
         label = "FeatureGuideTransition",
         modifier = modifier
     ) { activeId ->
@@ -91,11 +105,16 @@ fun FeatureGuideScreen(
                 )
             }
 
+            val listState = rememberLazyListState()
+            val isScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
             ) {
                 // Top App Bar
                 SzlScreenTopBar(
@@ -109,7 +128,7 @@ fun FeatureGuideScreen(
                     },
                     modifier = Modifier.padding(
                         horizontal = AppDimens.SpacingSpacious,
-                        vertical = AppDimens.SpacingSmall
+                        vertical = AppDimens.SpacingMedium
                     )
                 )
 
@@ -121,7 +140,9 @@ fun FeatureGuideScreen(
                         Text(
                             text = stringResource(R.string.guide_search_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     leadingIcon = {
@@ -167,14 +188,17 @@ fun FeatureGuideScreen(
                     }
                 }
 
+                SzlScrollHairlineDivider(visible = isScrolled)
                 Spacer(modifier = Modifier.height(AppDimens.SpacingSmall))
 
                 // Tools List
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = AppDimens.SpacingSpacious),
+                    contentPadding = PaddingValues(bottom = AppDimens.SpacingMassive),
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                 ) {
                     items(filteredItems, key = { it.id }) { item ->
@@ -213,16 +237,20 @@ private fun FeatureGuideDetailView(
     modifier: Modifier = Modifier
 ) {
     val icons = MaterialTheme.icons
+    val detailScrollState = rememberScrollState()
+    val isScrolled by remember { derivedStateOf { detailScrollState.canScrollBackward } }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         // Detail Header Bar
         SzlScreenTopBar(
             title = stringResource(item.titleRes),
+            showBottomDivider = isScrolled,
             trailingAction = {
                 SzlHeaderPillButton(
                     label = stringResource(R.string.guide_back),
@@ -232,7 +260,7 @@ private fun FeatureGuideDetailView(
             },
             modifier = Modifier.padding(
                 horizontal = AppDimens.SpacingSpacious,
-                vertical = AppDimens.SpacingSmall
+                vertical = AppDimens.SpacingMedium
             )
         )
 
@@ -241,7 +269,7 @@ private fun FeatureGuideDetailView(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(detailScrollState)
                 .padding(horizontal = AppDimens.SpacingSpacious)
         ) {
             // Reference Photo Showcase (for Style Transfer & 3D LUT Generation)
@@ -296,6 +324,8 @@ private fun FeatureGuideDetailView(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = AppDimens.SpacingSmall, vertical = AppDimens.SpacingMicro)
                                 )
                             }

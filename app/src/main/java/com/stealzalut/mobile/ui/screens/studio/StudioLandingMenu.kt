@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,9 +30,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +76,7 @@ fun StudioLandingMenu(
     onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -84,19 +89,23 @@ fun StudioLandingMenu(
         if (uri != null) onImageSelected(uri)
     }
 
+    val scrollState = rememberScrollState()
+    val isScrolled by remember { derivedStateOf { scrollState.canScrollBackward } }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppDimens.SpacingSpacious, vertical = AppDimens.SpacingMedium),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
     ) {
-        // --- Header ---
+        // --- Pinned Header ---
         SzlScreenTopBar(
             title = stringResource(R.string.app_name),
             subtitle = stringResource(R.string.studio_landing_brand_subtitle),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
             trailingAction = {
                 SzlHeaderPillButton(
                     label = stringResource(R.string.studio_landing_guide_btn),
@@ -105,7 +114,20 @@ fun StudioLandingMenu(
             }
         )
 
-        // --- Hero Card ---
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(
+                    start = AppDimens.SpacingSpacious,
+                    end = AppDimens.SpacingSpacious,
+                    top = AppDimens.SpacingMedium,
+                    bottom = AppDimens.SpacingMassive
+                ),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge)
+        ) {
+            // --- Hero Card ---
         SzlBlockCard(
             borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE),
             contentPadding = AppDimens.SpacingSpacious,
@@ -230,7 +252,9 @@ fun StudioLandingMenu(
                             Text(
                                 text = stringResource(R.string.studio_landing_recent_count, recentPhotos.size),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -240,14 +264,19 @@ fun StudioLandingMenu(
                                         minHeight = AppDimens.MinInteractiveTarget
                                     )
                                     .clip(RoundedCornerShape(AppDimens.CornerRadiusSmall))
-                                    .clickable(role = Role.Button, onClick = onClearRecentPhotos)
+                                    .clickable(role = Role.Button) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onClearRecentPhotos()
+                                    }
                                     .padding(horizontal = AppDimens.SpacingExtraSmall)
                             ) {
                                 Text(
                                     text = stringResource(R.string.recent_photos_btn_clear),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -288,7 +317,9 @@ fun StudioLandingMenu(
                                 text = stringResource(R.string.studio_landing_see_all),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -311,7 +342,10 @@ fun StudioLandingMenu(
                                     subtitle = stringResource(preset.method.displayNameRes),
                                     swatches = preset.paletteHexes.take(4),
                                     thumbnailHeight = AppDimens.EditorProjectThumbHeight,
-                                    onClick = { onPresetSelected(preset) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onPresetSelected(preset)
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -322,6 +356,7 @@ fun StudioLandingMenu(
                     }
                 }
             }
+        }
         }
     }
 }

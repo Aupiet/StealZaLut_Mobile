@@ -1,32 +1,37 @@
 package com.stealzalut.mobile.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.BuildConfig
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
+import com.stealzalut.mobile.core.UiText
 import com.stealzalut.mobile.data.model.AppSettings
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -78,6 +88,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentPhotos by viewModel.recentPhotos.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showMaintenanceScreen by remember { mutableStateOf(false) }
     var showLutThemeSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
@@ -138,8 +150,16 @@ fun SettingsScreen(
         storageUsedMb = (uiState.recentCacheSizeMb + uiState.cacheSizeMb).toFloat(),
         currentLanguageTag = uiState.currentLanguageTag,
         versionName = BuildConfig.VERSION_NAME,
+        canClearRecents = uiState.recentCacheSizeMb > 0.001 || recentPhotos.isNotEmpty(),
+        canClearCache = uiState.cacheSizeMb > 0.001,
         onSelectTheme = { themeId ->
             viewModel.updateSettings(uiState.settings.copy(selectedThemeId = themeId))
+            val themeName = if (themeId == AppThemes.THEME_CUSTOM_LUT) {
+                uiState.settings.customLutTheme?.name ?: context.getString(R.string.theme_custom_lut)
+            } else {
+                AppThemes.allThemes.firstOrNull { it.id == themeId }?.let { context.getString(it.nameRes) } ?: themeId
+            }
+            viewModel.showFeedbackMessage(UiText.from(R.string.msg_theme_applied, themeName))
         },
         onSelectLutSize = { lutSize ->
             viewModel.updateSettings(uiState.settings.copy(defaultLutSize = lutSize))
@@ -172,9 +192,12 @@ fun SettingsScreenContent(
     onClearCache: () -> Unit,
     onNavigateToGuide: () -> Unit,
     onOpenMaintenance: () -> Unit,
+    canClearRecents: Boolean = storageUsedMb > 0f,
+    canClearCache: Boolean = storageUsedMb > 0f,
     modifier: Modifier = Modifier
 ) {
     val monoFont = LocalFontSpec.current.mono
+    val haptic = LocalHapticFeedback.current
 
     val themes = remember(settings.customLutTheme) {
         val customSpec = settings.customLutTheme?.let { LutThemeGenerator.toThemeSpec(it) }
@@ -207,39 +230,46 @@ fun SettingsScreenContent(
     }
     val versionLabel = "v$versionName"
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    val listState = rememberLazyListState()
+    val isScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
+        // --- Pinned Top Header: Réglages + Guide pill ---
+        SzlScreenTopBar(
+            title = stringResource(R.string.nav_settings),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
+            trailingAction = {
+                SzlHeaderPillButton(
+                    label = stringResource(R.string.settings_btn_guide),
+                    onClick = onNavigateToGuide,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+        )
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+                .fillMaxWidth()
+                .weight(1f),
             contentPadding = PaddingValues(
                 start = AppDimens.SpacingSpacious,
                 end = AppDimens.SpacingSpacious,
                 top = AppDimens.SpacingMedium,
-                bottom = AppDimens.ListBottomPadding
+                bottom = AppDimens.SpacingMassive
             ),
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingStandard)
         ) {
-            // --- Top Header: Réglages + Guide pill ---
-            item(key = "settings_header") {
-                SzlScreenTopBar(
-                    title = stringResource(R.string.nav_settings),
-                    trailingAction = {
-                        SzlHeaderPillButton(
-                            label = stringResource(R.string.settings_btn_guide),
-                            onClick = onNavigateToGuide,
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant
-                        )
-                    }
-                )
-            }
-
             // --- Bloc 1: Thème UI Carousel + "+ Depuis LUT" ---
             item(key = "settings_bloc_theme") {
                 SzlBlockCard {
@@ -298,18 +328,22 @@ fun SettingsScreenContent(
                     ) {
                         themes.forEachIndexed { idx, _ ->
                             val isCurrent = idx == pagerState.currentPage
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (isCurrent) AppDimens.CarouselDotActiveWidth else AppDimens.DotIndicatorSize,
+                                animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                                label = "themeDotWidth"
+                            )
+                            val dotColor by animateColorAsState(
+                                targetValue = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+                                label = "themeDotColor"
+                            )
                             Box(
                                 modifier = Modifier
-                                    .width(
-                                        if (isCurrent) AppDimens.CarouselDotActiveWidth
-                                        else AppDimens.DotIndicatorSize
-                                    )
+                                    .width(dotWidth)
                                     .height(AppDimens.DotIndicatorSize)
                                     .clip(CircleShape)
-                                    .background(
-                                        if (isCurrent) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
+                                    .background(dotColor)
                             )
                         }
                     }
@@ -385,8 +419,13 @@ fun SettingsScreenContent(
                         }
                     )
 
+                    val animatedStorageProgress by animateFloatAsState(
+                        targetValue = (storageUsedMb / STORAGE_QUOTA_MB.toFloat()).coerceIn(0f, 1f),
+                        animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_MEDIUM_MS),
+                        label = "storageProgress"
+                    )
                     LinearProgressIndicator(
-                        progress = { (storageUsedMb / STORAGE_QUOTA_MB.toFloat()).coerceIn(0f, 1f) },
+                        progress = { animatedStorageProgress },
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         gapSize = AppDimens.SpacingNone,
@@ -402,9 +441,26 @@ fun SettingsScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingNormal)
                     ) {
                         OutlinedButton(
-                            onClick = onClearRecentPhotos,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onClearRecentPhotos()
+                            },
+                            enabled = canClearRecents,
                             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(
+                                AppDimens.BorderThin,
+                                if (canClearRecents) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                                }
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = AppConstants.OPACITY_DISABLED_LABEL
+                                )
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -413,15 +469,31 @@ fun SettingsScreenContent(
                                 text = stringResource(R.string.settings_btn_clear_recents),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         OutlinedButton(
-                            onClick = onClearCache,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onClearCache()
+                            },
+                            enabled = canClearCache,
                             shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                            border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(
+                                AppDimens.BorderThin,
+                                if (canClearCache) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppConstants.OPACITY_BORDER_SUBTLE)
+                                }
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = AppConstants.OPACITY_DISABLED_LABEL
+                                )
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -430,7 +502,6 @@ fun SettingsScreenContent(
                                 text = stringResource(R.string.settings_btn_clear_cache_short),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

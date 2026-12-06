@@ -1,6 +1,12 @@
 package com.stealzalut.mobile.ui.screens.editor
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -28,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.cache.RecentSourcePhoto
 import com.stealzalut.mobile.data.model.EditorProject
@@ -139,6 +147,12 @@ fun EditorEmptyState(
                 },
                 enabled = renameText.isNotBlank(),
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(AppDimens.ButtonHeightStandard)
@@ -179,36 +193,47 @@ fun EditorEmptyState(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-        contentPadding = PaddingValues(
-            start = AppDimens.SpacingSpacious,
-            end = AppDimens.SpacingSpacious,
-            top = AppDimens.SpacingMedium,
-            bottom = AppDimens.ListBottomPadding
-        ),
+    val gridState = rememberLazyGridState()
+    val isScrolled by remember { derivedStateOf { gridState.canScrollBackward } }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
-        item(key = "editor_top_bar", span = { GridItemSpan(2) }) {
-            SzlScreenTopBar(
-                title = stringResource(R.string.nav_editor),
-                trailingAction = onSelectRawDng?.let { onRaw ->
-                    {
-                        SzlHeaderPillButton(
-                            label = stringResource(R.string.editor_pill_raw_dng),
-                            onClick = onRaw
-                        )
-                    }
+        SzlScreenTopBar(
+            title = stringResource(R.string.nav_editor),
+            showBottomDivider = isScrolled,
+            modifier = Modifier.padding(
+                horizontal = AppDimens.SpacingSpacious,
+                vertical = AppDimens.SpacingMedium
+            ),
+            trailingAction = onSelectRawDng?.let { onRaw ->
+                {
+                    SzlHeaderPillButton(
+                        label = stringResource(R.string.editor_pill_raw_dng),
+                        onClick = onRaw
+                    )
                 }
-            )
-        }
+            }
+        )
 
-        item(key = "editor_hero_card", span = { GridItemSpan(2) }) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+            contentPadding = PaddingValues(
+                start = AppDimens.SpacingSpacious,
+                end = AppDimens.SpacingSpacious,
+                top = AppDimens.SpacingMedium,
+                bottom = AppDimens.SpacingMassive
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            item(key = "editor_hero_card", span = { GridItemSpan(2) }) {
             SzlBlockCard {
                 Button(
                     onClick = onSelectImage,
@@ -236,7 +261,13 @@ fun EditorEmptyState(
                     )
                 }
 
-                if (recentPhotos.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = recentPhotos.isNotEmpty(),
+                    enter = fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS)) +
+                        expandVertically(tween(AppConstants.ANIM_DURATION_STANDARD_MS)),
+                    exit = fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)) +
+                        shrinkVertically(tween(AppConstants.ANIM_DURATION_FAST_MS))
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)) {
                         SzlBlockHeader(title = stringResource(R.string.editor_recents_cache_7d))
                         SzlRecentPhotosStrip(
@@ -263,6 +294,8 @@ fun EditorEmptyState(
                             fontFamily = monoFont,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(
                                 horizontal = AppDimens.SpacingMedium,
                                 vertical = AppDimens.SpacingMicro
@@ -303,6 +336,7 @@ fun EditorEmptyState(
                     onLongClick = { actionSheetProject = project }
                 )
             }
+        }
         }
     }
 }

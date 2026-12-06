@@ -311,7 +311,7 @@ fun LutThemeSheetContent(
 
         Button(
             onClick = { onApplyTheme(generatedConfig) },
-            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = scheme.primary,
                 contentColor = scheme.onPrimary
@@ -325,6 +325,7 @@ fun LutThemeSheetContent(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

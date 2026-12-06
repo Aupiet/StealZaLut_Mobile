@@ -11,15 +11,23 @@ import android.os.Debug
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -38,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -53,6 +63,8 @@ import com.stealzalut.mobile.ui.components.SzlBlockCard
 import com.stealzalut.mobile.ui.components.SzlBlockHeader
 import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
 import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlScrollHairlineDivider
+import com.stealzalut.mobile.ui.theme.LocalFontSpec
 import com.stealzalut.mobile.ui.viewmodel.StealZaLutViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,7 +135,11 @@ fun MaintenanceMonitorScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize().padding(AppDimens.SpacingSpacious),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(AppDimens.SpacingSpacious),
             shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = AppDimens.DialogElevation
@@ -149,15 +165,33 @@ fun MaintenanceMonitorScreen(
                 ) {
                     OutlinedButton(
                         onClick = { refreshToken++ },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                     ) {
-                        Text(stringResource(R.string.maintenance_refresh))
+                        Text(
+                            text = stringResource(R.string.maintenance_refresh),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     OutlinedButton(
                         onClick = { importLauncher.launch(arrayOf("*/*")) },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                     ) {
-                        Text(stringResource(R.string.maintenance_import))
+                        Text(
+                            text = stringResource(R.string.maintenance_import),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Row(
@@ -183,15 +217,33 @@ fun MaintenanceMonitorScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                     ) {
-                        Text(stringResource(R.string.maintenance_share_summary))
+                        Text(
+                            text = stringResource(R.string.maintenance_share_summary),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     OutlinedButton(
                         onClick = { showClearCacheConfirmation = true },
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                        border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                     ) {
-                        Text(stringResource(R.string.maintenance_clear_preview_cache))
+                        Text(
+                            text = stringResource(R.string.maintenance_clear_preview_cache),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -209,8 +261,15 @@ fun MaintenanceMonitorScreen(
                 )
 
                 snapshot?.let { currentSnapshot ->
+                    val listState = rememberLazyListState()
+                    val isScrolled by remember { derivedStateOf { listState.canScrollBackward } }
+                    SzlScrollHairlineDivider(visible = isScrolled)
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(bottom = AppDimens.SpacingLarge),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
                     ) {
                         item {
@@ -413,9 +472,28 @@ private fun MaintenanceSection(title: String, content: @Composable ColumnScope.(
 
 @Composable
 private fun MetricRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = LocalFontSpec.current.mono,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -431,13 +509,26 @@ private fun MaintenanceFileCard(
         contentPadding = AppDimens.SpacingSmall,
         contentSpacing = AppDimens.SpacingExtraSmall
     ) {
-        Text(item.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = item.file.name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Text(
             text = "${formatFileSize(item.file.length())} · ${DateFormat.getDateTimeInstance().format(Date(item.file.lastModified()))}",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
+        ) {
             SzlHeaderPillButton(
                 label = stringResource(R.string.maintenance_view),
                 onClick = onView,

@@ -5,6 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,11 +26,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +71,7 @@ import com.stealzalut.mobile.ui.components.SzlEmptyState
 import com.stealzalut.mobile.ui.components.SzlHeaderPillButton
 import com.stealzalut.mobile.ui.components.SzlMediaCard
 import com.stealzalut.mobile.ui.components.SzlScreenTopBar
+import com.stealzalut.mobile.ui.components.SzlScrollHairlineDivider
 import com.stealzalut.mobile.ui.components.SzlTactileChip
 import com.stealzalut.mobile.ui.navigation.AppDestination
 import com.stealzalut.mobile.ui.screens.profile.ProfilePhotoCarouselDialog
@@ -178,6 +186,14 @@ fun ProfileScreenContent(
 ) {
     val clampedTab = selectedTab.coerceIn(0, 1)
     var actionSheetPreset by remember { mutableStateOf<ColorimetryPreset?>(null) }
+    val galleryGridState = rememberLazyGridState()
+    val presetsGridState = rememberLazyGridState()
+    val isScrolled by remember(clampedTab) {
+        derivedStateOf {
+            if (clampedTab == 0) galleryGridState.canScrollBackward
+            else presetsGridState.canScrollBackward
+        }
+    }
 
     actionSheetPreset?.let { preset ->
         SzlBottomSheetContainer(
@@ -224,7 +240,6 @@ fun ProfileScreenContent(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
     ) {
         // --- Direct Top Header: Bibliothèque + "+ .cube" pill ---
         SzlScreenTopBar(
@@ -279,69 +294,83 @@ fun ProfileScreenContent(
         }
 
         // --- Tab Content ---
+        SzlScrollHairlineDivider(visible = isScrolled)
+        val tabBgColor by animateColorAsState(
+            targetValue = if (clampedTab == 0) MaterialTheme.szlColors.photoDarkroom else MaterialTheme.colorScheme.background,
+            animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_STANDARD_MS),
+            label = "profileTabBg"
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(
-                    if (clampedTab == 0) MaterialTheme.szlColors.photoDarkroom
-                    else MaterialTheme.colorScheme.background
-                )
+                .background(tabBgColor)
         ) {
-            if (clampedTab == 0) {
-                if (savedImages.isEmpty()) {
-                    SzlEmptyState(
-                        icon = MaterialTheme.icons.navProfile,
-                        title = stringResource(R.string.profile_no_photos_title),
-                        description = stringResource(R.string.profile_no_photos_desc),
-                        actionLabel = stringResource(R.string.nav_studio),
-                        onAction = onNavigateToStudio
-                    )
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
-                        contentPadding = PaddingValues(bottom = AppDimens.ListBottomPadding),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
-                            GallerySquareTile(
-                                image = image,
-                                previewBitmap = previewImageBitmaps[image.id],
-                                onClick = { onPhotoClick(index) }
-                            )
+            AnimatedContent(
+                targetState = clampedTab,
+                transitionSpec = {
+                    fadeIn(tween(AppConstants.ANIM_DURATION_STANDARD_MS))
+                        .togetherWith(fadeOut(tween(AppConstants.ANIM_DURATION_FAST_MS)))
+                },
+                label = "profileTabTransition"
+            ) { tab ->
+                if (tab == 0) {
+                    if (savedImages.isEmpty()) {
+                        SzlEmptyState(
+                            icon = MaterialTheme.icons.navProfile,
+                            title = stringResource(R.string.profile_no_photos_title),
+                            description = stringResource(R.string.profile_no_photos_desc),
+                            actionLabel = stringResource(R.string.nav_studio),
+                            onAction = onNavigateToStudio
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            state = galleryGridState,
+                            columns = GridCells.Fixed(3),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMicro),
+                            contentPadding = PaddingValues(bottom = AppDimens.SpacingMassive),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(savedImages, key = { _, image -> "gal_${image.id}" }) { index, image ->
+                                GallerySquareTile(
+                                    image = image,
+                                    previewBitmap = previewImageBitmaps[image.id],
+                                    onClick = { onPhotoClick(index) }
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                if (savedPresets.isEmpty()) {
-                    SzlEmptyState(
-                        icon = MaterialTheme.icons.toolColorMixer,
-                        title = stringResource(R.string.profile_no_themes_title),
-                        description = stringResource(R.string.profile_no_themes_desc),
-                        actionLabel = stringResource(R.string.nav_studio),
-                        onAction = onNavigateToStudio
-                    )
                 } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
-                        contentPadding = PaddingValues(
-                            start = AppDimens.SpacingSpacious,
-                            end = AppDimens.SpacingSpacious,
-                            top = AppDimens.SpacingSmall,
-                            bottom = AppDimens.ListBottomPadding
-                        ),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(savedPresets, key = { "preset_${it.id}" }) { preset ->
-                            LibraryPresetCard(
-                                preset = preset,
-                                onClick = { onPresetTap(preset) },
-                                onLongClick = { actionSheetPreset = preset }
-                            )
+                    if (savedPresets.isEmpty()) {
+                        SzlEmptyState(
+                            icon = MaterialTheme.icons.toolColorMixer,
+                            title = stringResource(R.string.profile_no_themes_title),
+                            description = stringResource(R.string.profile_no_themes_desc),
+                            actionLabel = stringResource(R.string.nav_studio),
+                            onAction = onNavigateToStudio
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            state = presetsGridState,
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLarge),
+                            contentPadding = PaddingValues(
+                                start = AppDimens.SpacingSpacious,
+                                end = AppDimens.SpacingSpacious,
+                                top = AppDimens.SpacingSmall,
+                                bottom = AppDimens.SpacingMassive
+                            ),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(savedPresets, key = { "preset_${it.id}" }) { preset ->
+                                LibraryPresetCard(
+                                    preset = preset,
+                                    onClick = { onPresetTap(preset) },
+                                    onLongClick = { actionSheetPreset = preset }
+                                )
+                            }
                         }
                     }
                 }

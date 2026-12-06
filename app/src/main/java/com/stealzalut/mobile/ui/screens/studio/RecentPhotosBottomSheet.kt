@@ -194,7 +194,7 @@ fun RecentPhotosSheetContent(
         ) {
             Button(
                 onClick = onOpenGallery,
-                shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
+                shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -208,13 +208,14 @@ fun RecentPhotosSheetContent(
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             OutlinedButton(
                 onClick = onOpenRaw,
-                shape = RoundedCornerShape(AppDimens.CornerRadiusNormal),
-                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
+                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -225,6 +226,7 @@ fun RecentPhotosSheetContent(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }

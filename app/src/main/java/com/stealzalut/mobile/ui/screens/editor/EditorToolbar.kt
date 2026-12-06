@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +66,7 @@ fun EditorToolbar(
     mutedToolIds: Set<Int> = emptySet()
 ) {
     val iconSet = MaterialTheme.icons
+    val haptic = LocalHapticFeedback.current
 
     val tools = remember {
         listOf(
@@ -125,7 +128,10 @@ fun EditorToolbar(
                         .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusMedium))
                         .background(animatedBg)
-                        .clickable { onSelectTool(tool.id) }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTool(tool.id)
+                        }
                         .alpha(if (isMuted) 0.55f else 1f)
                         .padding(horizontal = AppDimens.SpacingMicro, vertical = AppDimens.SpacingExtraSmall),
                     horizontalAlignment = Alignment.CenterHorizontally,

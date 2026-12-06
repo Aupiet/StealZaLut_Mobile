@@ -856,6 +856,10 @@ class StealZaLutViewModel(
         }
     }
 
+    fun showFeedbackMessage(message: UiText) {
+        _uiState.update { it.copy(userMessage = message) }
+    }
+
     fun dismissMessage() {
         _uiState.update { it.copy(userMessage = null, errorMessage = null) }
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.stealzalut.engine.color.RgbSpaces
 import com.stealzalut.mobile.R
+import com.stealzalut.mobile.core.AppConstants
 import com.stealzalut.mobile.core.AppDimens
 import com.stealzalut.mobile.data.model.LutSize
 import com.stealzalut.mobile.ui.components.SzlActionRow
@@ -220,10 +221,12 @@ fun StudioExportSheetContent(
         Button(
             onClick = onExportPhotoHd,
             enabled = !state.isExportingImage,
-            shape = RoundedCornerShape(AppDimens.CornerRadiusLarge),
+            shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (state.isGradedImageSaved) MaterialTheme.szlColors.success else MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppConstants.OPACITY_DISABLED_LABEL)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -252,6 +255,7 @@ fun StudioExportSheetContent(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -260,6 +264,7 @@ fun StudioExportSheetContent(
         SzlActionRow(
             title = stringResource(R.string.studio_export_btn_open_editor),
             leadingIcon = MaterialTheme.icons.toolEffects,
+            enabled = !state.isExportingCube,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             borderColor = MaterialTheme.colorScheme.primary,
             showChevron = !state.isExportingCube,
@@ -301,6 +306,7 @@ fun StudioExportSheetContent(
                 SzlHeaderPillButton(
                     label = stringResource(R.string.studio_export_cube_share),
                     onClick = onShareCube,
+                    enabled = !state.isExportingCube,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.primary,
                     borderColor = MaterialTheme.colorScheme.primary,
@@ -350,7 +356,7 @@ fun StudioExportSheetContent(
             OutlinedButton(
                 onClick = onSavePreset,
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -368,6 +374,7 @@ fun StudioExportSheetContent(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -375,7 +382,7 @@ fun StudioExportSheetContent(
             OutlinedButton(
                 onClick = onChangePhoto,
                 shape = RoundedCornerShape(AppDimens.CornerRadiusCard),
-                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(AppDimens.BorderThin, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
@@ -393,6 +400,7 @@ fun StudioExportSheetContent(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }

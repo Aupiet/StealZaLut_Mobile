@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -22,9 +24,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -54,8 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -392,9 +396,7 @@ private fun StudioLiveTopBar(
     onSwapSlotsAB: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding(),
+        modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface
     ) {
         if (state.activeTab == StudioLiveTab.EXPLORER) {
@@ -480,7 +482,9 @@ private fun StudioLiveTopBar(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Icon(
                             imageVector = MaterialTheme.icons.statusArrowDropDown,
@@ -625,7 +629,9 @@ private fun LooksLibraryContent(
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingNormal)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMedium),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -754,6 +760,12 @@ private fun SettingsAutoContent(
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSmall)
             ) {
                 // Row 1: `[Subtil | Auto | Fort]` + `[Reset]` via shared SzlSubTabBar
+                val hasSliderChanges = state.intensity != AppConstants.INTENSITY_DEFAULT ||
+                    state.skinProtection != AppConstants.SKIN_PROTECTION_DEFAULT ||
+                    state.preserveLuminance != AppConstants.PRESERVE_LUMINANCE_DEFAULT ||
+                    state.neutralLock != AppConstants.NEUTRAL_LOCK_DEFAULT ||
+                    state.preserveVivid != AppConstants.PRESERVE_VIVID_DEFAULT ||
+                    state.smoothSigma != AppConstants.SMOOTH_SIGMA_DEFAULT
                 SzlSubTabBar(
                     tabs = listOf(
                         SzlSubTabItem(
@@ -773,7 +785,8 @@ private fun SettingsAutoContent(
                     onSelectTab = { idx ->
                         AutoLutProfile.entries.getOrNull(idx)?.let(onRunAutoLut)
                     },
-                    onReset = onResetSliders
+                    onReset = onResetSliders,
+                    canReset = hasSliderChanges
                 )
 
                 // Row 2: `[33³ | 65³ | sRGB | P3 | Rec.709 | ...]` single-line scrollable strip
@@ -1143,6 +1156,7 @@ private fun ExplorerContent(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
     ) {
         ColorHarmonySearchBar(
             sourceBitmap = state.sourceBitmap,
@@ -1258,6 +1272,7 @@ private fun ExplorerContent(
                                             fontWeight = FontWeight.Bold,
                                             color = badgeColor,
                                             maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(
                                                 horizontal = AppDimens.SpacingSmall,
                                                 vertical = AppDimens.SpacingMicro
@@ -1375,6 +1390,7 @@ private fun StudioLiveBottomTabBar(
     activeTab: StudioLiveTab,
     onTabSelected: (StudioLiveTab) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val tabs = remember {
         listOf(
             StudioLiveTab.LOOKS to R.string.studio_live_tab_looks,
@@ -1404,22 +1420,36 @@ private fun StudioLiveBottomTabBar(
             tabs.forEach { (tab, labelRes) ->
                 val label = stringResource(labelRes)
                 val isSelected = tab == activeTab
+                val tabBgColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_FAST_MS),
+                    label = "studioTabBg"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = AppConstants.ANIM_DURATION_FAST_MS),
+                    label = "studioTabText"
+                )
                 Surface(
                     shape = RoundedCornerShape(AppDimens.CornerRadiusPill),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = tabBgColor,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = AppDimens.MinInteractiveTarget)
                         .clip(RoundedCornerShape(AppDimens.CornerRadiusPill))
-                        .clickable(role = Role.Tab) { onTabSelected(tab) }
+                        .clickable(role = Role.Tab) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTabSelected(tab)
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tabTextColor,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

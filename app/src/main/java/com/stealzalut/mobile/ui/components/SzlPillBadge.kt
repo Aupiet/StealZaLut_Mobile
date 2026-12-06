@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +70,7 @@ fun SzlPillBadge(
     }
 
     val shape = RoundedCornerShape(AppDimens.CornerRadiusPill)
+    val haptic = LocalHapticFeedback.current
     val baseModifier = if (enforceMinTouchTarget) {
         modifier.defaultMinSize(
             minWidth = AppDimens.MinInteractiveTarget,
@@ -81,8 +84,14 @@ fun SzlPillBadge(
         modifier = baseModifier
             .clip(shape)
             .then(
-                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
-                else Modifier
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
